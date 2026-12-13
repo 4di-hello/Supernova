@@ -3008,35 +3008,30 @@ class LauncherActivity :
     }
 
     @SuppressLint("WrongConstant", "PrivateApi")
+    // The status bar service reached by reflection, where the platform still
+    // lets it; where it doesn't (a hidden API a later Android closes), the
+    // accessibility service's own notifications action, if it is on.
     private fun expandNotificationShade() {
-        val statusBarService = getSystemService("statusbar") ?: return
-        val statusBarManagerClass = runCatching {
-            Class.forName("android.app.StatusBarManager")
-        }.getOrElse { error ->
-            Log.w("Supernova", "Unable to resolve StatusBarManager", error)
-            return
-        }
+        if (!expandNotificationShadeViaStatusBar()) SupernovaAccessibilityService.showNotifications()
+    }
 
-        val candidateMethods = listOf("expandNotificationsPanel", "expand")
-        var lastError: Throwable? = null
-
-        for (methodName in candidateMethods) {
-            val method = runCatching {
-                statusBarManagerClass.getMethod(methodName)
-            }.getOrNull() ?: runCatching {
-                statusBarManagerClass.getDeclaredMethod(methodName).apply { isAccessible = true }
-            }.getOrNull()
-
-            if (method != null) {
-                val result = runCatching { method.invoke(statusBarService) }
-                if (result.isSuccess) {
-                    return
-                }
-                lastError = result.exceptionOrNull()
+    private fun expandNotificationShadeViaStatusBar(): Boolean {
+        val service = getSystemService("statusbar")
+        val managerClass = runCatching { Class.forName("android.app.StatusBarManager") }
+            .onFailure { Log.w("Supernova", "Unable to resolve StatusBarManager", it) }.getOrNull()
+        val expanded = if (service == null || managerClass == null) {
+            null
+        } else {
+            listOf("expandNotificationsPanel", "expand").firstNotNullOfOrNull { name ->
+                val method = runCatching { managerClass.getMethod(name) }.getOrNull()
+                    ?: runCatching { managerClass.getDeclaredMethod(name).apply { isAccessible = true } }.getOrNull()
+                method?.let { runCatching { it.invoke(service) } }?.takeIf { it.isSuccess }
             }
         }
-
-        Log.w("Supernova", "Unable to expand notification shade from launcher", lastError)
+        if (expanded == null && service != null && managerClass != null) {
+            Log.w("Supernova", "Unable to expand notification shade from launcher")
+        }
+        return expanded != null
     }
 
     private fun hideDrawer(instant: Boolean = false) {
