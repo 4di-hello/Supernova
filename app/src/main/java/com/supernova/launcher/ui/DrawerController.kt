@@ -106,6 +106,7 @@ class DrawerController(
         onFolderLongPress = { view, folder -> onFolderLongPress(view, folder.group, folder.members) }
     ).apply {
         onFolderTouched = { folder, down -> this@DrawerController.onFolderTouched?.invoke(folder.members.size, down) }
+        searchTags = viewModel::searchTagsFor
     }
 
     // The search field's background; mutated in place by applyStyle so the

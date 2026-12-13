@@ -1230,9 +1230,12 @@
     <!-- Edit sheet preview: the icon as it will look, and what differs from the default. -->
     <string name="edit_preview">Preview</string>
     <string name="edit_name">Name</string>
+    <string name="edit_search_tags">Search tags</string>
+    <string name="edit_search_tags_hint">Extra keywords, separated by commas (e.g. bank, money)</string>
     <string name="edit_no_changes">No changes</string>
     <string name="edit_change_renamed">Renamed</string>
     <string name="edit_change_hidden">Name hidden</string>
+    <string name="edit_change_tags">Search tags</string>
     <string name="edit_change_icon">Icon: %1$s</string>
     <string name="edit_shape_default">Default (launcher\'s shape)</string>
     <plurals name="save_changes">

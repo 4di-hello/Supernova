@@ -151,10 +151,19 @@ data class AppOverride(
     val swipeLeft: String? = null,
     val swipeLeftLabel: String? = null,
     val swipeRight: String? = null,
-    val swipeRightLabel: String? = null
+    val swipeRightLabel: String? = null,
+    // Custom search keywords (comma, semicolon or newline separated) matched
+    // alongside the app's name in global and drawer search.
+    val searchTags: String? = null
 ) {
     fun hasSwipes(): Boolean =
         swipeUp != null || swipeDown != null || swipeLeft != null || swipeRight != null
+
+    fun parsedSearchTags(): List<String> = searchTags
+        ?.split(',', ';', '\n')
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
 
     private fun hasVisualEdits(): Boolean {
         val hasLabelEdit = customLabel != null || hideLabel
@@ -163,7 +172,7 @@ data class AppOverride(
         return hasLabelEdit || hasIconEdit || hasStyleEdit
     }
 
-    fun isEmpty(): Boolean = !hasVisualEdits() && !hasSwipes()
+    fun isEmpty(): Boolean = !hasVisualEdits() && !hasSwipes() && searchTags.isNullOrBlank()
 }
 
 const val CURRENT_MODEL_VERSION = 6

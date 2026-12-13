@@ -133,6 +133,27 @@
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Custom search keywords for apps (comma-separated); hidden for
+                 folders and shortcuts. -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/editSearchTagsLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_ml"
+                android:layout_marginTop="@dimen/space_sm"
+                android:hint="@string/edit_search_tags"
+                android:visibility="gone"
+                app:helperText="@string/edit_search_tags_hint">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/editSearchTags"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text"
+                    android:maxLength="200"
+                    android:maxLines="2" />
+            </com.google.android.material.textfield.TextInputLayout>
+
             <LinearLayout
                 android:id="@+id/hideLabelRow"
                 style="@style/SheetRow"

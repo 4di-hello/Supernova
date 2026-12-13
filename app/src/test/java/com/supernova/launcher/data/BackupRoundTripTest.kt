@@ -240,8 +240,11 @@ class BackupRoundTripTest {
                 iconBase64 = "AAAA"
             )
         ) + editedShortcut,
-        pageCount = 3,
-        defaultPage = 1
+        pageCount = 3, defaultPage = 1, appOverrides = sampleOverrides
+    )
+
+    private val sampleOverrides = mapOf(
+        "0/com.a/com.a.Main" to AppOverride(customLabel = "Alpha", searchTags = "bank, finance, money")
     )
 
     @Test

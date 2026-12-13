@@ -1074,9 +1074,12 @@
     <string name="variant_original_hint">Das Icon so, wie es die App mitbringt. Nur eine hier gewählte Form wird angewendet.</string>
     <string name="edit_preview">Vorschau</string>
     <string name="edit_name">Name</string>
+    <string name="edit_search_tags">Such-Tags</string>
+    <string name="edit_search_tags_hint">Zusätzliche Schlagwörter, mit Komma getrennt (z. B. Bank, Geld)</string>
     <string name="edit_no_changes">Keine Änderungen</string>
     <string name="edit_change_renamed">Umbenannt</string>
     <string name="edit_change_hidden">Name ausgeblendet</string>
+    <string name="edit_change_tags">Such-Tags</string>
     <string name="edit_change_icon">Icon: %1$s</string>
     <string name="edit_shape_default">Standard (Form des Launchers)</string>
     <plurals name="save_changes">

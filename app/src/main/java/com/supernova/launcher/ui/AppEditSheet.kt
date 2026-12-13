@@ -63,6 +63,10 @@ object AppEditSheet {
         val defaultLabel = bindHeaderFields(binding, viewModel, app, shortcut, current, rawLabel)
         val draft = AppEditDraft(binding, scope, viewModel, defaultLabel, saved = current)
         draft.preview = shortcut?.preview ?: app?.let { a -> { edit -> viewModel.appCatalog().previewIcon(a, edit) } }
+        if (shortcut == null && app != null) {
+            draft.showSearchTags = true
+            draft.initialSearchTags = viewModel.overrideFor(app).searchTags
+        }
         draft.bind()
         bindIconRow(scope, viewModel, draft, pickPhoto, app)
         if (swipeLabels != null && onEditSwipe != null) {
@@ -120,7 +124,7 @@ object AppEditSheet {
             draft.reset(if (placed != null) viewModel.overrideFor(targetApp) else AppOverride())
         }
         binding.saveButton.setOnClickListener {
-            save(viewModel, targetApp, placed, draft.edit().takeUnless { it.isEmpty() })
+            save(viewModel, targetApp, placed, draft.edit().takeUnless { it.isEmpty() }, draft.typedSearchTags)
             groups?.save()
             dialog.dismiss()
         }
@@ -199,20 +203,27 @@ object AppEditSheet {
 
     // A placed copy's edit is its own; the drawer's is the app's (preserving
     // any app-wide default swipes committed live while the sheet was open).
+    // Search tags always belong to the app so tagging from home or drawer works
+    // identically across search surfaces.
     private fun save(
         viewModel: LauncherViewModel,
         app: LaunchableApp,
         placed: com.supernova.launcher.data.LauncherItem?,
-        edit: AppOverride?
+        edit: AppOverride?,
+        tags: String?
     ) {
         if (placed != null) {
             val clean = edit?.copy(
                 swipeUp = null, swipeUpLabel = null,
                 swipeDown = null, swipeDownLabel = null,
                 swipeLeft = null, swipeLeftLabel = null,
-                swipeRight = null, swipeRightLabel = null
+                swipeRight = null, swipeRightLabel = null,
+                searchTags = null
             )?.takeUnless { it.isEmpty() }
             viewModel.setItemAppEdit(placed, app, clean)
+            if (tags != viewModel.overrideFor(app).searchTags) {
+                viewModel.setAppOverride(app) { it.copy(searchTags = tags) }
+            }
         } else {
             viewModel.setAppOverride(app) { latest ->
                 (edit ?: AppOverride()).copy(
@@ -223,7 +234,8 @@ object AppEditSheet {
                     swipeLeft = latest.swipeLeft,
                     swipeLeftLabel = latest.swipeLeftLabel,
                     swipeRight = latest.swipeRight,
-                    swipeRightLabel = latest.swipeRightLabel
+                    swipeRightLabel = latest.swipeRightLabel,
+                    searchTags = tags
                 )
             }
         }

@@ -163,7 +163,8 @@ class SearchController(
     // agree on which apps matched.
     private val appProvider = AppSearchProvider(
         apps = { viewModel.searchableApps() },
-        launchCounts = { viewModel.launchCounts() }
+        launchCounts = { viewModel.launchCounts() },
+        searchTags = viewModel::searchTagsFor
     )
 
     var isOpen = false

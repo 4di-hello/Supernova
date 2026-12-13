@@ -1287,6 +1287,9 @@ class LauncherViewModel(
     fun overrideFor(app: LaunchableApp): AppOverride =
         state.value.model.appOverrides[hiddenKey(app)] ?: AppOverride()
 
+    fun searchTagsFor(app: LaunchableApp): List<String> =
+        state.value.model.appOverrides[hiddenKey(app)]?.parsedSearchTags().orEmpty()
+
     // The catalog's label, ignoring any rename override.
     fun rawLabelOf(app: LaunchableApp): String =
         state.value.apps.firstOrNull {
