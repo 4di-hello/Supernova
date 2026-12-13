@@ -88,7 +88,7 @@ class BackupTransfer(
     }
 
     fun pickAutomaticBackup(file: File, name: String) = preview {
-        PickedBackup.Own(file.readText()) to name
+        PickedBackup.Own(file.readText(), trusted = true) to name
     }
 
     private fun preview(read: suspend () -> Pair<PickedBackup, String?>) {

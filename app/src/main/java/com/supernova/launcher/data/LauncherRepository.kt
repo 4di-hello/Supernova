@@ -1024,15 +1024,28 @@ class LauncherRepository(private val context: Context) {
         // Whether this id is still bound here, to this provider: a backup of
         // this same install, with its widget still up.
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean,
-        // Off when there is nothing to keep (an unreadable store, emptied):
-        // its empty snapshot would push a real backup out.
-        snapshotFirst: Boolean = true,
-        preview: Boolean = false
+        preview: Boolean = false,
+        origin: BackupOrigin = BackupOrigin.FILE
     ): ImportResult {
-        val payload = runCatching { json.decodeFromString<BackupPayload>(raw) }.getOrElse {
+        val text = if (origin == BackupOrigin.FILE) StoredIntents.dialInsteadOfCall(raw) else raw
+        val payload = runCatching { json.decodeFromString<BackupPayload>(text) }.getOrElse {
             throw com.supernova.launcher.data.imports.UnreadableBackupException(R.string.import_not_a_backup)
         }
-        return restore(withRetiredFolderSort(raw, payload), isInstalled, widgetBound, snapshotFirst, preview)
+        val snapshotFirst = origin != BackupOrigin.RECOVERY
+        return restore(withRetiredFolderSort(text, payload), isInstalled, widgetBound, snapshotFirst, preview)
+    }
+
+    // Where a backup being restored comes from.
+    enum class BackupOrigin {
+        // A file picked from outside: its Direct dials come in as dial only
+        // (StoredIntents.dialInsteadOfCall).
+        FILE,
+        // One of this install's own automatic backups, written by it.
+        AUTOMATIC,
+        // An automatic backup brought back over an unreadable store, with
+        // nothing to keep: no snapshot first, whose empty layout would push
+        // a real backup out.
+        RECOVERY
     }
 
     // A backup from before the folder A-Z setting was retired, taken with it
@@ -1066,7 +1079,11 @@ class LauncherRepository(private val context: Context) {
             ),
             prefs = converted.prefs
         )
-        val restored = restore(payload, phone.installed, widgetBound, preview = preview)
+        // Another launcher's Direct dials come in as dial only.
+        val dialOnly = json.decodeFromString<BackupPayload>(
+            StoredIntents.dialInsteadOfCall(json.encodeToString(payload))
+        )
+        val restored = restore(dialOnly, phone.installed, widgetBound, preview = preview)
         return restored.copy(
             droppedMissingApps = restored.droppedMissingApps + converted.missing, leftOut = converted.skipped
         )

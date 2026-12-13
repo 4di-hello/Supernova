@@ -58,7 +58,7 @@ object StoreRecovery {
                     widgetBound = { id, provider ->
                         id in bound && manager.getAppWidgetInfo(id)?.provider?.flattenToString() == provider
                     },
-                    snapshotFirst = false
+                    origin = LauncherRepository.BackupOrigin.RECOVERY
                 )
             }
         }

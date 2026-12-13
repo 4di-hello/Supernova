@@ -424,6 +424,10 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         com.supernova.launcher.ui.DialogDims.drawDims(theme)
         appliedAccent = ThemeEngine.applySettingsAccent(this, viewModel.state.value.prefs)
+        // Shares from an earlier visit are done with.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runLogged("clear old shares") { com.supernova.launcher.data.ShareStaging.pruneStale(this@SettingsActivity) }
+        }
         appliedText = com.supernova.launcher.ui.theme.CustomAccent.settingsText(this, viewModel.state.value.prefs)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -2031,18 +2035,16 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    // Share a fresh export through a chooser. The payload is staged in
-    // cacheDir/share, the only path the manifest FileProvider exposes.
+    // Share a fresh export through a chooser, staged by ShareStaging.
     private fun shareBackup() {
         lifecycleScope.launch {
             runLogged("share backup") {
                 val payload = viewModel.exportBackup()
-                val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
-                val file = java.io.File(dir, "backup-${System.currentTimeMillis()}.json")
-                file.writeText(payload)
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this@SettingsActivity, "$packageName.fileprovider", file
-                )
+                val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.supernova.launcher.data.ShareStaging.stage(
+                        this@SettingsActivity, "backup-${System.currentTimeMillis()}.json", payload
+                    )
+                }
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("application/json")
                     .putExtra(Intent.EXTRA_STREAM, uri)
@@ -2082,23 +2084,25 @@ class SettingsActivity : AppCompatActivity() {
             .setPositiveButton(R.string.crash_log_share_button) { _, _ -> shareCrashLog() }
             .setNeutralButton(R.string.crash_log_clear) { _, _ ->
                 SupernovaApp.crashLog(this).delete()
+                // The copy staged for an earlier share goes with it.
+                runLogged("clear shared crash log") {
+                    com.supernova.launcher.data.ShareStaging.forget(this, CRASH_LOG_SHARE_NAME)
+                }
                 render()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    // Staged in cacheDir/share like the backup, the only path the manifest
-    // FileProvider exposes.
+    // Staged by ShareStaging like the backup.
     private fun shareCrashLog() {
         runLogged("share crash log") {
             val header = "Supernova ${SupernovaApp.versionLabel(this)}\n" +
                 "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
                 "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n"
-            val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
-            val file = java.io.File(dir, "supernova-crash-log.txt")
-            file.writeText(header + SupernovaApp.crashLog(this).readText())
-            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val uri = com.supernova.launcher.data.ShareStaging.stage(
+                this, CRASH_LOG_SHARE_NAME, header + SupernovaApp.crashLog(this).readText()
+            )
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_STREAM, uri)
@@ -2687,6 +2691,7 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val DISABLED_ALPHA = 0.38f
+        private const val CRASH_LOG_SHARE_NAME = "supernova-crash-log.txt"
         // The drawer grid preview at Auto: portrait rows and columns, and the
         // landscape box's short and long side.
         private const val AUTO_PREVIEW_ROWS = 6

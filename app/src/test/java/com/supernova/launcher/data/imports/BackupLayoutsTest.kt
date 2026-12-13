@@ -76,6 +76,18 @@ class BackupLayoutsTest {
         assertTrue(PrefsXml.parse("not xml at all").isEmpty())
     }
 
+    @Test
+    fun theParserItselfRefusesADocumentType() {
+        // Behind the text check, should a declaration ever get past it.
+        val external = "<!DOCTYPE map SYSTEM \"file:///etc/hosts\"><map><string name=\"a\">b</string></map>"
+        val parsed = runCatching { PrefsXml.factory().newDocumentBuilder().parse(external.byteInputStream()) }
+        assertTrue(parsed.isFailure)
+        // A plain preferences file still parses with it.
+        val plain = "<map><string name=\"a\">b</string></map>"
+        val document = PrefsXml.factory().newDocumentBuilder().parse(plain.byteInputStream())
+        assertEquals("map", document.documentElement.tagName)
+    }
+
     // --- Protocol buffers
 
     private fun varint(value: Long): ByteArray {

@@ -15,6 +15,12 @@ internal fun LauncherApps.isPrivateProfile(user: UserHandle): Boolean =
         getLauncherUserInfo(user)?.userType == UserManager.USER_TYPE_PROFILE_PRIVATE
     }.getOrDefault(false)
 
+// Whether user is a private profile: a home icon carries only its profile's
+// serial, not whether that is the private space. The main profile never is,
+// and the system isn't asked about it.
+internal fun LauncherApps.isPrivateUser(user: UserHandle): Boolean =
+    user != android.os.Process.myUserHandle() && isPrivateProfile(user)
+
 // The profiles beside the main one: the private space (Android 15+) and work
 // profiles, their state and their switches.
 // Not Samsung's Secure Folder (WorkProfiles.isShownSpace). The lock is

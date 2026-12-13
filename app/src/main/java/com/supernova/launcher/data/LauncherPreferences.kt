@@ -34,6 +34,10 @@ class LauncherPreferences(private val context: Context) {
     companion object {
         // Enough to put most of a phone's apps in Recently used order.
         private const val RECENT_LAUNCHES_MAX = 100
+
+        // Usage entries ("serial/pkg/cls=value") of every profile but this one.
+        internal fun withoutProfile(entries: Set<String>, userSerial: Long): Set<String> =
+            entries.filterNot { it.startsWith("$userSerial/") }.toSet()
         private const val SMART_ID_PREFIX = "smart:"
         const val MAX_RECENT_SEARCHES = 8
 
@@ -288,6 +292,15 @@ class LauncherPreferences(private val context: Context) {
         values[UsageKeys.recentLaunches].orEmpty()
             .sortedByDescending { it.substringAfterLast('=').toLongOrNull() ?: 0L }
             .map { it.substringBeforeLast('=') }
+    }
+
+    // A profile's launches dropped from the usage store: the private space's,
+    // which earlier versions kept there in plain text (see noteLaunch).
+    suspend fun forgetLaunches(userSerial: Long) {
+        context.supernovaUsageStore.edit { prefs ->
+            prefs[UsageKeys.launchCounts]?.let { prefs[UsageKeys.launchCounts] = withoutProfile(it, userSerial) }
+            prefs[UsageKeys.recentLaunches]?.let { prefs[UsageKeys.recentLaunches] = withoutProfile(it, userSerial) }
+        }
     }
 
     suspend fun recordLaunch(key: String) {

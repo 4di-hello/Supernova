@@ -223,6 +223,7 @@ class AppCatalog(
             // A pre-warm may have rendered it while we waited for the lock.
             iconCache.get(cacheKey)?.let { return it }
             val job = RenderJob(app, own, user, cacheKey, dated, info)
+            job.kept = !app.privateSpace && !launcherApps.isPrivateUser(user)
             if (!large) return renderLocked(job)
             val normal = iconRenderer.resolutionScale
             iconRenderer.resolutionScale = largeResolution
@@ -244,6 +245,9 @@ class AppCatalog(
         val dated: Boolean,
         val info: LauncherActivityInfo?
     ) {
+        // Whether its icon may go to the disk cache: a private space app's
+        // never does, its icon and package path would sit outside the space.
+        var kept = true
         val appKey = "${app.userSerial}/${app.packageName}/${app.className}"
     }
 
@@ -264,7 +268,7 @@ class AppCatalog(
     // memory as a render's would be; null when there is none to use. Date
     // icons change by the day and never go there.
     private fun storedIcon(job: RenderJob, override: AppOverride?): Drawable? {
-        val stamp = diskStamp(job, override)?.takeUnless { job.dated } ?: return null
+        val stamp = diskStamp(job, override)?.takeUnless { job.dated || !job.kept } ?: return null
         return diskIcons.read(diskSignature(), job.cacheKey, stamp)?.let { stored ->
             if (job.own == null && LARGE_KEY !in job.cacheKey) {
                 dominantColorOf(IconRenderer.bitmapOf(stored))?.let { dominantColors[job.appKey] = it }
@@ -274,7 +278,7 @@ class AppCatalog(
     }
 
     private fun storeIcon(job: RenderJob, override: AppOverride?, rendered: Drawable) {
-        if (job.dated) return
+        if (job.dated || !job.kept) return
         diskStamp(job, override)?.let { diskIcons.write(diskSignature(), job.cacheKey, it, rendered) }
     }
 

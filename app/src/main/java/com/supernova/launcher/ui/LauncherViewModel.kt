@@ -38,6 +38,7 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.data.LauncherRepository.BackupOrigin
 import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefSpec
@@ -484,6 +485,7 @@ class LauncherViewModel(
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
         privateSpaceFlow.value = catalog.privateSpace()
+        forgetPrivateLaunchesOnce(privateSpaceFlow.value)
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
@@ -604,6 +606,7 @@ class LauncherViewModel(
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
         privateSpaceFlow.value = catalog.privateSpace()
+        forgetPrivateLaunchesOnce(privateSpaceFlow.value)
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
@@ -1361,7 +1364,23 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
-    fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
+    // Launch counts and times feed Recently used and the search ranking. A
+    // private space app's are never written down: the store sits outside the
+    // space, readable while it is locked.
+    fun noteLaunch(app: LaunchableApp) {
+        if (app.privateSpace || isPrivateSerial(app.userSerial)) return
+        persist { preferences.recordLaunch(hiddenKey(app)) }
+    }
+
+    // Once a private space is seen: any launches of it an earlier version
+    // wrote down are dropped.
+    private fun forgetPrivateLaunchesOnce(space: PrivateSpace?) {
+        if (space == null || privateLaunchesForgotten) return
+        privateLaunchesForgotten = true
+        persist { preferences.forgetLaunches(space.userSerial) }
+    }
+
+    private var privateLaunchesForgotten = false
 
     fun personalApps(): List<LaunchableApp> = visibleApps().filterNot { it.work }
 
@@ -1828,7 +1847,8 @@ class LauncherViewModel(
     private suspend fun importPickedNow(picked: PickedBackup, preview: Boolean): LauncherRepository.ImportResult =
         when (picked) {
             is PickedBackup.Own -> repository.importBackup(
-                picked.json, ::isInstalled, widgetBoundCheck(), preview = preview
+                picked.json, ::isInstalled, widgetBoundCheck(), preview = preview,
+                origin = if (picked.trusted) BackupOrigin.AUTOMATIC else BackupOrigin.FILE
             )
             is PickedBackup.Other -> repository.importLayout(
                 com.supernova.launcher.data.imports.PhonePalette.applied(getApplication(), picked.layout),
@@ -1836,7 +1856,7 @@ class LauncherViewModel(
                 LayoutConverter.Phone(
                     activityFor = catalog::launchActivity,
                     encodeIcon = { bytes ->
-                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        com.supernova.launcher.data.OutsidePictures.decode(bytes)
                             ?.let(com.supernova.launcher.data.GalleryIconCodec::encode)
                     },
                     widgetName = ::widgetName,

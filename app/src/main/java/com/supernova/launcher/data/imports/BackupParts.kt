@@ -58,11 +58,29 @@ internal object PrefsXml {
         return if (declares) {
             null
         } else {
-            runCatching {
-                DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
-            }.getOrNull()
+            runCatching { factory().newDocumentBuilder().parse(xml.byteInputStream()) }.getOrNull()
         }
     }
+
+    // The parser behind the check above, set to refuse what it refuses
+    // anyway: a document type, entities from outside, XInclude. Each as far
+    // as the platform's parser takes it (Android's knows few of these
+    // switches and fetches nothing from outside anyway): one it doesn't
+    // know is left out, not a reason to read no file at all.
+    internal fun factory(): DocumentBuilderFactory = DocumentBuilderFactory.newInstance().apply {
+        HARDENING.forEach { (feature, on) -> runCatching { setFeature(feature, on) } }
+        runCatching { isXIncludeAware = false }
+        isExpandEntityReferences = false
+        isValidating = false
+    }
+
+    private val HARDENING = listOf(
+        "http://apache.org/xml/features/disallow-doctype-decl" to true,
+        "http://xml.org/sax/features/external-general-entities" to false,
+        "http://xml.org/sax/features/external-parameter-entities" to false,
+        "http://apache.org/xml/features/nonvalidating/load-external-dtd" to false,
+        javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING to true
+    )
 
     private fun elements(parent: Element): List<Element> {
         val nodes = parent.childNodes
