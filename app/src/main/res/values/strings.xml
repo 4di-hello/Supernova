@@ -425,6 +425,24 @@
     <string name="auto_backups">Automatic backups</string>
     <string name="no_auto_backups">No automatic backups yet</string>
     <string name="auto_backups_latest">Latest %1$s</string>
+    <string name="group_external_backup">External folder auto-backup</string>
+    <string name="external_backup_folder">Backup folder</string>
+    <string name="external_backup_folder_none">Not set (tap to choose a folder)</string>
+    <string name="external_backup_folder_with_last">%1$s · Last %2$s</string>
+    <string name="external_backup_folder_set">External backup folder set</string>
+    <string name="external_backup_folder_cleared">External backup folder cleared</string>
+    <string name="external_backup_interval">Schedule</string>
+    <string name="external_backup_daily">Daily</string>
+    <string name="external_backup_every_3_days">Every 3 days</string>
+    <string name="external_backup_weekly">Weekly</string>
+    <string name="external_backup_keep">Keep backups</string>
+    <plurals name="external_backup_keep_value">
+        <item quantity="one">%d backup</item>
+        <item quantity="other">%d backups</item>
+    </plurals>
+    <string name="external_backup_now">Back up to folder now</string>
+    <string name="external_backup_saved">Saved to folder: %1$s</string>
+    <string name="external_backup_permission_failed">Could not persist access to the chosen folder</string>
     <string name="restore_backup_q">Restore this backup?</string>
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup. Your other settings stay. Your current setup is saved under Automatic backups first.</string>

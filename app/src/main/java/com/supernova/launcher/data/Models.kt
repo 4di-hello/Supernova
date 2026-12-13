@@ -661,7 +661,11 @@ data class LauncherPrefs(
     // Export PNG in a desktop item's long-press menu.
     val labsExportPng: Boolean = false,
     // The grid pickers offer GridLimits' big sizes.
-    val labsBigGrid: Boolean = false
+    val labsBigGrid: Boolean = false,
+    // Scheduled automatic backups into a user-picked SAF folder (device-local
+    // folder URI lives in UsageStore so restoring on another phone stays clean).
+    val externalBackupInterval: ExternalBackupInterval = ExternalBackupInterval.OFF,
+    val externalBackupKeep: Int = 5
 )
 
 object BadgeLimits {

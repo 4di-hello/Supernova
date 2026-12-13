@@ -162,7 +162,9 @@ class BackupRoundTripTest {
         labsEnabled = true,
         labsShowComponent = true,
         labsExportPng = true,
-        labsBigGrid = true
+        labsBigGrid = true,
+        externalBackupInterval = ExternalBackupInterval.WEEKLY,
+        externalBackupKeep = 10
     )
 
     // A pinned app shortcut with its own Edit: hidden label and a picked

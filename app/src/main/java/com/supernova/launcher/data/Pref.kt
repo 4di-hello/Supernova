@@ -148,6 +148,9 @@ object Pref {
     const val FEED_SHADE_DEFAULT = 0x80000000.toInt()
     // Its opacity moves in fives, as the setting sliders do.
     const val FEED_SHADE_STEP = 5
+    // Retained snapshots in a user-picked external SAF backup folder.
+    const val EXTERNAL_BACKUP_KEEP_MIN = 3
+    const val EXTERNAL_BACKUP_KEEP_MAX = 20
 
     private val specs = mutableListOf<PrefSpec<*>>()
     val all: List<PrefSpec<*>> get() = specs
@@ -377,6 +380,8 @@ object Pref {
     val feedShortcutRows = int("feed_shortcut_rows", 1..FEED_SHORTCUT_ROWS_MAX)
     val labsEnabled = bool("labs_enabled")
     val labsShowComponent = bool("labs_show_component")
+    val externalBackupInterval = choice("external_backup_interval", ExternalBackupInterval.entries)
+    val externalBackupKeep = int("external_backup_keep", EXTERNAL_BACKUP_KEEP_MIN..EXTERNAL_BACKUP_KEEP_MAX)
     val labsExportPng = bool("labs_export_png")
     val labsBigGrid = bool("labs_big_grid")
 

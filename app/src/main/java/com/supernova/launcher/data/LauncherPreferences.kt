@@ -253,6 +253,20 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    suspend fun externalBackupTreeUri(): String =
+        context.supernovaUsageStore.data.first()[UsageKeys.externalBackupTreeUri].orEmpty()
+
+    suspend fun setExternalBackupTreeUri(uri: String) {
+        context.supernovaUsageStore.edit { it[UsageKeys.externalBackupTreeUri] = uri }
+    }
+
+    suspend fun externalBackupLastMs(): Long =
+        context.supernovaUsageStore.data.first()[UsageKeys.externalBackupLastMs] ?: 0L
+
+    suspend fun setExternalBackupLastMs(epochMs: Long) {
+        context.supernovaUsageStore.edit { it[UsageKeys.externalBackupLastMs] = epochMs }
+    }
+
     private fun decodeRecents(raw: String?): List<String> =
         raw.orEmpty().split('\n').filter { it.isNotBlank() }
 

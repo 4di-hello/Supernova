@@ -398,4 +398,12 @@ object EnumLabels {
         LabelFont.SERIF -> R.string.font_serif
         LabelFont.MONOSPACE -> R.string.font_monospace
     }
+
+    @StringRes
+    fun of(interval: com.supernova.launcher.data.ExternalBackupInterval): Int = when (interval) {
+        com.supernova.launcher.data.ExternalBackupInterval.OFF -> R.string.mode_off
+        com.supernova.launcher.data.ExternalBackupInterval.DAILY -> R.string.external_backup_daily
+        com.supernova.launcher.data.ExternalBackupInterval.EVERY_3_DAYS -> R.string.external_backup_every_3_days
+        com.supernova.launcher.data.ExternalBackupInterval.WEEKLY -> R.string.external_backup_weekly
+    }
 }

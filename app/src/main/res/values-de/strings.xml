@@ -385,6 +385,24 @@
     <string name="auto_backups">Automatische Sicherungen</string>
     <string name="no_auto_backups">Noch keine automatischen Sicherungen</string>
     <string name="auto_backups_latest">Neueste: %1$s</string>
+    <string name="group_external_backup">Automatische Sicherung in externen Ordner</string>
+    <string name="external_backup_folder">Sicherungsordner</string>
+    <string name="external_backup_folder_none">Nicht festgelegt (zum Auswählen tippen)</string>
+    <string name="external_backup_folder_with_last">%1$s · Zuletzt %2$s</string>
+    <string name="external_backup_folder_set">Externer Sicherungsordner festgelegt</string>
+    <string name="external_backup_folder_cleared">Externer Sicherungsordner entfernt</string>
+    <string name="external_backup_interval">Zeitplan</string>
+    <string name="external_backup_daily">Täglich</string>
+    <string name="external_backup_every_3_days">Alle 3 Tage</string>
+    <string name="external_backup_weekly">Wöchentlich</string>
+    <string name="external_backup_keep">Sicherungen behalten</string>
+    <plurals name="external_backup_keep_value">
+        <item quantity="one">%d Sicherung</item>
+        <item quantity="other">%d Sicherungen</item>
+    </plurals>
+    <string name="external_backup_now">Jetzt in Ordner sichern</string>
+    <string name="external_backup_saved">In Ordner gesichert: %1$s</string>
+    <string name="external_backup_permission_failed">Zugriff auf den gewählten Ordner konnte nicht dauerhaft gespeichert werden</string>
     <string name="restore_backup_q">Diese Sicherung wiederherstellen?</string>
     <string name="import_confirm_own">Dein Startbildschirm und alle Einstellungen werden durch die aus der Sicherung ersetzt. Der aktuelle Stand wird vorher unter „Automatische Sicherungen“ gespeichert.</string>
     <string name="import_confirm_other">Dein Startbildschirm wird durch das Layout aus der Sicherung eines anderen Launchers ersetzt. Deine übrigen Einstellungen bleiben erhalten. Der aktuelle Stand wird vorher unter „Automatische Sicherungen“ gespeichert.</string>

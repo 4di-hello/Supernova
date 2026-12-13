@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -194,6 +195,10 @@ class LauncherViewModel(
     // failed write clears it, and the tries are counted.
     private var autoBackupWritten = false
     private var autoBackupTries = 0
+    @Volatile
+    private var externalBackupTreeUriCache: String = ""
+    @Volatile
+    private var externalBackupLastMsCache: Long = 0L
     private var shortcutsRepinned = false
 
     // Whether each of the two icon-configuration collectors has applied its
@@ -338,6 +343,10 @@ class LauncherViewModel(
                 recentLaunches = it
                 launches.value += 1
             }
+        }
+        viewModelScope.launch {
+            externalBackupTreeUriCache = preferences.externalBackupTreeUri()
+            externalBackupLastMsCache = preferences.externalBackupLastMs()
         }
         // Smart folders are on by default, so the category folders are made
         // automatically; the toggle and the install hook regenerate them, so
@@ -1850,7 +1859,52 @@ class LauncherViewModel(
         autoBackupTries++
         viewModelScope.launch {
             autoBackupWritten = repository.writeAutoBackup()
+            runExternalAutoBackupIfDue()
         }
+    }
+
+    fun externalBackupTreeUri(): String = externalBackupTreeUriCache
+
+    fun externalBackupLastMs(): Long = externalBackupLastMsCache
+
+    fun setExternalBackupFolder(uri: android.net.Uri?) {
+        val raw = uri?.toString().orEmpty()
+        externalBackupTreeUriCache = raw
+        viewModelScope.launch { preferences.setExternalBackupTreeUri(raw) }
+    }
+
+    fun runExternalBackupNow(onDone: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { writeExternalBackupNow() }
+            onDone(result)
+        }
+    }
+
+    private suspend fun runExternalAutoBackupIfDue() {
+        val prefs = state.value.prefs
+        val rawUri = externalBackupTreeUriCache.ifBlank { preferences.externalBackupTreeUri() }
+        externalBackupTreeUriCache = rawUri
+        if (rawUri.isBlank()) return
+        val lastMs = externalBackupLastMsCache.takeIf { it > 0L } ?: preferences.externalBackupLastMs()
+        externalBackupLastMsCache = lastMs
+        val now = System.currentTimeMillis()
+        if (!com.supernova.launcher.data.ExternalAutoBackup.isDue(now, lastMs, prefs.externalBackupInterval)) return
+        withContext(Dispatchers.IO) { writeExternalBackupNow(now) }
+    }
+
+    private suspend fun writeExternalBackupNow(nowMs: Long = System.currentTimeMillis()): Result<String> {
+        val rawUri = externalBackupTreeUriCache.ifBlank { preferences.externalBackupTreeUri() }
+        if (rawUri.isBlank()) return Result.failure(IllegalStateException("no external backup folder selected"))
+        val payload = repository.exportBackup()
+        val keep = state.value.prefs.externalBackupKeep
+        val outcome = com.supernova.launcher.data.ExternalAutoBackup.writeAndPrune(
+            getApplication(), rawUri.toUri(), payload, keep, nowMs
+        )
+        if (outcome.isSuccess) {
+            externalBackupLastMsCache = nowMs
+            preferences.setExternalBackupLastMs(nowMs)
+        }
+        return outcome
     }
 
     // Once per session, with the real layout loaded: the app shortcuts the

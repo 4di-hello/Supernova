@@ -605,6 +605,11 @@ class SettingsActivity : AppCompatActivity() {
             exportBackup = backup::pickExportFile,
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
+            pickExternalBackupFolder = {
+                runLogged("pick backup folder") { externalBackupFolderLauncher.launch(null) }
+            },
+            clearExternalBackupFolder = ::clearExternalBackupFolder,
+            runExternalBackupNow = ::runExternalBackupNow,
             resetToDefaults = ::confirmResetToDefaults,
             quickStart = {
                 // Re-run mode: the wizard skips its gate writes and just
@@ -2019,6 +2024,44 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.lock_admin_explanation)
             )
         runLogged("ask for device admin") { deviceAdminLauncher.launch(intent) }
+    }
+
+    private val externalBackupFolderLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            if (!com.supernova.launcher.data.ExternalAutoBackup.takePersistableAccess(this, uri)) {
+                Toast.makeText(this, R.string.external_backup_permission_failed, Toast.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
+            viewModel.setExternalBackupFolder(uri)
+            if (viewModel.state.value.prefs.externalBackupInterval ==
+                com.supernova.launcher.data.ExternalBackupInterval.OFF
+            ) {
+                viewModel.set(Pref.externalBackupInterval, com.supernova.launcher.data.ExternalBackupInterval.DAILY)
+            }
+            Toast.makeText(this, R.string.external_backup_folder_set, Toast.LENGTH_SHORT).show()
+            render()
+        }
+
+    private fun clearExternalBackupFolder() {
+        if (viewModel.externalBackupTreeUri().isBlank()) return
+        viewModel.setExternalBackupFolder(null)
+        viewModel.set(Pref.externalBackupInterval, com.supernova.launcher.data.ExternalBackupInterval.OFF)
+        Toast.makeText(this, R.string.external_backup_folder_cleared, Toast.LENGTH_SHORT).show()
+        render()
+    }
+
+    private fun runExternalBackupNow() {
+        viewModel.runExternalBackupNow { outcome ->
+            outcome.onSuccess { name ->
+                Toast.makeText(this, getString(R.string.external_backup_saved, name), Toast.LENGTH_SHORT).show()
+                render()
+            }.onFailure { err ->
+                Toast.makeText(
+                    this, getString(R.string.backup_export_failed, err.reason(this)), Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 
     private fun showAutoBackups() {

@@ -64,6 +64,7 @@ object SettingsCatalogue {
     // Dialogs and system flows live in SettingsActivity; the catalogue only
     // needs to trigger them. Every hook defaults to a no-op so the settings
     // search index can instantiate the catalogue purely for its titles.
+    @Suppress("LongParameterList")
     class Actions(
         // Every plain single-choice setting: the catalogue builds the Choice
         // (its values, labels and setter) and the activity only shows it.
@@ -106,6 +107,9 @@ object SettingsCatalogue {
         // the layout and prefs, re-run the onboarding wizard, and the
         // exit-and-relaunch process restart.
         val shareBackup: () -> Unit = {},
+        val pickExternalBackupFolder: () -> Unit = {},
+        val clearExternalBackupFolder: () -> Unit = {},
+        val runExternalBackupNow: () -> Unit = {},
         val resetToDefaults: () -> Unit = {},
         val quickStart: () -> Unit = {},
         val restartLauncher: () -> Unit = {},
@@ -2070,6 +2074,53 @@ object SettingsCatalogue {
                             ?: context.getString(R.string.no_auto_backups)
                     },
                     onClick = actions.showAutoBackups
+                ),
+                SettingItem.Header(R.string.group_external_backup),
+                SettingItem.Row(
+                    R.string.external_backup_folder,
+                    subtitle = { _ ->
+                        val raw = viewModel.externalBackupTreeUri()
+                        if (raw.isBlank()) {
+                            context.getString(R.string.external_backup_folder_none)
+                        } else {
+                            val name = com.supernova.launcher.data.ExternalAutoBackup.folderDisplayName(raw)
+                            val last = viewModel.externalBackupLastMs()
+                            if (last > 0L) {
+                                context.getString(
+                                    R.string.external_backup_folder_with_last,
+                                    name,
+                                    com.supernova.launcher.AppFormat.dateTime(context, last)
+                                )
+                            } else {
+                                name
+                            }
+                        }
+                    },
+                    onClick = actions.pickExternalBackupFolder
+                ).onLongPress(actions.clearExternalBackupFolder),
+                rows.choice(
+                    R.string.external_backup_interval,
+                    com.supernova.launcher.data.ExternalBackupInterval.entries,
+                    { it.externalBackupInterval },
+                    EnumLabels::of
+                ) { viewModel.set(Pref.externalBackupInterval, it) },
+                SettingItem.Slider(
+                    R.string.external_backup_keep,
+                    min = Pref.EXTERNAL_BACKUP_KEEP_MIN,
+                    max = Pref.EXTERNAL_BACKUP_KEEP_MAX,
+                    get = { it.externalBackupKeep },
+                    set = { viewModel.set(Pref.externalBackupKeep, it) },
+                    display = {
+                        context.resources.getQuantityString(R.plurals.external_backup_keep_value, it, it)
+                    },
+                    visibleIf = {
+                        it.externalBackupInterval != com.supernova.launcher.data.ExternalBackupInterval.OFF
+                    }
+                ),
+                SettingItem.Row(
+                    R.string.external_backup_now,
+                    onClick = actions.runExternalBackupNow,
+                    visibleIf = { viewModel.externalBackupTreeUri().isNotBlank() }
                 ),
                 SettingItem.Row(
                     R.string.reset_to_default,
