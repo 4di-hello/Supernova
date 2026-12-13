@@ -1597,7 +1597,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun saveHomeButton(binding: GestureBinding) {
-        viewModel.set(Pref.homeButtonAction, GestureDefaults.encodeBinding(binding))
+        viewModel.setHomeButtonBinding(binding)
         // Mirror the legacy pref so old builds and backups derive the same
         // behavior, like badgeStyle keeps badgeCounts in sync.
         viewModel.set(Pref.homeSearch, binding.action == GestureAction.OPEN_SEARCH)

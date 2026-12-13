@@ -1136,7 +1136,7 @@ class LauncherRepository(private val context: Context) {
                 prefs.remove(StoreKeys.retiredFolderSortAz)
             }
         }
-        ShortcutPins.repin(context, model.items)
+        ShortcutPins.repin(context, model.items, restoredPrefs)
     }
 
     // The fresh-install layout (see DefaultLayoutBuilder), written only into a

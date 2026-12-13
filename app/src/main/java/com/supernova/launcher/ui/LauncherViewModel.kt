@@ -50,6 +50,7 @@ import com.supernova.launcher.data.imports.LayoutConverter
 import com.supernova.launcher.data.imports.PickedBackup
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureBinding
+import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
@@ -1164,6 +1165,20 @@ class LauncherViewModel(
     fun setGestureBinding(gesture: Gesture, binding: GestureBinding) {
         viewModelScope.launch {
             preferences.setGestureBinding(gesture.name, GestureDefaults.encode(gesture, binding))
+            if (binding.action == GestureAction.LAUNCH_SHORTCUT) pinShortcutTarget(binding.payload, 0L)
+        }
+    }
+
+    fun setHomeButtonBinding(binding: GestureBinding) {
+        set(Pref.homeButtonAction, GestureDefaults.encodeBinding(binding))
+        if (binding.action == GestureAction.LAUNCH_SHORTCUT) pinShortcutTarget(binding.payload, 0L)
+    }
+
+    // A shortcut picked for a gesture or an icon swipe, pinned to this
+    // launcher so it still opens once its app drops it from its list.
+    private fun pinShortcutTarget(raw: String?, fallbackSerial: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            com.supernova.launcher.data.ShortcutPins.pinTarget(getApplication(), raw, fallbackSerial)
         }
     }
 
@@ -1712,7 +1727,11 @@ class LauncherViewModel(
     suspend fun availableIconPacks(): List<IconPack> =
         withContext(Dispatchers.Default) { catalog.availableIconPacks() }
 
-    fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) = persist { repository.setSwipeAction(itemId, component, label, down) }
+    fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) {
+        persist { repository.setSwipeAction(itemId, component, label, down) }
+        val serial = state.value.model.items.firstOrNull { it.id == itemId }?.userSerial ?: 0L
+        pinShortcutTarget(component, serial)
+    }
 
     fun addPage() = persist { repository.addPage() }
 
@@ -1817,15 +1836,17 @@ class LauncherViewModel(
         }
     }
 
-    // Once per session, with the real layout loaded: the home screen's app
-    // shortcuts pinned again where a pin went missing - a layout restored
-    // before this launcher held the home role couldn't pin them then.
+    // Once per session, with the real layout loaded: the app shortcuts the
+    // home screen, its swipes and its gestures open pinned again where a pin
+    // went missing - a layout restored before this launcher held the home
+    // role couldn't pin them then.
     fun repinShortcutsOnce() {
         if (shortcutsRepinned) return
         shortcutsRepinned = true
         val items = state.value.model.items
+        val prefs = state.value.prefs
         viewModelScope.launch(Dispatchers.IO) {
-            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), items)
+            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), items, prefs)
         }
     }
 
