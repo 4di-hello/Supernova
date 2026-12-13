@@ -942,7 +942,7 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    private fun writeAutoBackup(values: Preferences) {
+    private fun writeAutoBackup(values: Preferences): File {
         val payload = encodeBackup(values)
         check(autoBackupDir.isDirectory || autoBackupDir.mkdirs()) { "couldn't create the backup directory" }
         val written = File(autoBackupDir, "layout-${System.currentTimeMillis()}-${id()}.json")
@@ -951,6 +951,7 @@ class LauncherRepository(private val context: Context) {
         // just written: a clock set back names it older than the rest, and
         // the snapshot taken before a reset or an import must survive.
         autoBackups().filter { it != written }.drop(AUTO_BACKUP_KEEP - 1).forEach { it.delete() }
+        return written
     }
 
     fun autoBackups(): List<File> =
@@ -972,14 +973,15 @@ class LauncherRepository(private val context: Context) {
     }
 
     // A manual restore can recover an unreadable layout. Keep its raw document
-    // for a newer build without rotating out a usable snapshot.
-    private fun snapshotBeforeReplace(values: Preferences) {
+    // for a newer build without rotating out a usable snapshot. The snapshot
+    // written, which restores what was there; none for an unreadable layout.
+    private fun snapshotBeforeReplace(values: Preferences): File? {
         val raw = values[StoreKeys.model]
         if (raw != null && decode(raw) == null) {
             writeAtomically(File(context.filesDir, "unreadable_model.json"), raw)
-            return
+            return null
         }
-        writeAutoBackup(values)
+        return writeAutoBackup(values)
     }
 
     private fun writeAtomically(file: File, contents: String) {
@@ -1001,7 +1003,9 @@ class LauncherRepository(private val context: Context) {
         val droppedMissingApps: Int,
         val widgetsNeedingRebind: Int,
         // Another launcher's items Supernova has no place for.
-        val leftOut: Int = 0
+        val leftOut: Int = 0,
+        // The automatic backup taken just before, which undoes the restore.
+        val undo: File? = null
     ) {
         // What an import tells the user, a sentence for each count:
         // "Restored 12 items. Skipped 1 missing app." Before it is
@@ -1117,26 +1121,34 @@ class LauncherRepository(private val context: Context) {
             payload.prefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
         }
 
-        if (!preview) applyRestore(validated, restoredPrefs, snapshotFirst)
+        val undo = if (preview) null else applyRestore(validated, restoredPrefs, snapshotFirst)
 
         return ImportResult(
             restored = validated.items.size,
             droppedMissingApps = missing.size,
             widgetsNeedingRebind = RestoredWidgets.needingRebind(validated) +
-                if (payload.prefs.searchBarWidgetId != 0 && restoredPrefs.searchBarWidgetId == 0) 1 else 0
+                if (payload.prefs.searchBarWidgetId != 0 && restoredPrefs.searchBarWidgetId == 0) 1 else 0,
+            undo = undo
         )
     }
 
-    private suspend fun applyRestore(model: LauncherModel, restoredPrefs: LauncherPrefs, snapshotFirst: Boolean) {
+    // The snapshot taken first, if one was.
+    private suspend fun applyRestore(
+        model: LauncherModel,
+        restoredPrefs: LauncherPrefs,
+        snapshotFirst: Boolean
+    ): File? {
+        var snapshot: File? = null
         lock.withLock {
             context.supernovaStore.edit { prefs ->
-                if (snapshotFirst) snapshotBeforeReplace(prefs)
+                if (snapshotFirst) snapshot = snapshotBeforeReplace(prefs)
                 prefs[StoreKeys.model] = json.encodeToString(model)
                 LauncherPreferences.writeAll(prefs, restoredPrefs)
                 prefs.remove(StoreKeys.retiredFolderSortAz)
             }
         }
         ShortcutPins.repin(context, model.items, restoredPrefs)
+        return snapshot
     }
 
     // The fresh-install layout (see DefaultLayoutBuilder), written only into a

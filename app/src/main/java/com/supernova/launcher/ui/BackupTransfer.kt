@@ -28,7 +28,10 @@ class BackupTransfer(
     private val activity: ComponentActivity,
     private val viewModel: () -> LauncherViewModel,
     // After a backup has been restored, with the activity still alive.
-    private val onImported: () -> Unit = {}
+    private val onImported: () -> Unit = {},
+    // Whether a restore offers to undo itself: Settings does, the first run
+    // (whose layout before is the planted one) doesn't.
+    private val offersUndo: Boolean = false
 ) {
     private val exportLauncher =
         activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -115,10 +118,25 @@ class BackupTransfer(
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.restore_backup_q)
                 .setMessage(message)
-                .setPositiveButton(R.string.restore) { _, _ -> restore(picked) }
+                .setPositiveButton(R.string.restore) { _, _ -> restore { picked } }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
+    }
+
+    // The layout and settings from before, back from the automatic backup
+    // the restore took first. A restore that recolours Settings rebuilds the
+    // screen and takes this along; Automatic backups still lists it.
+    private fun offerUndo(snapshot: File) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.backup_restored)
+            .setMessage(R.string.undo_restore_message)
+            .setPositiveButton(R.string.ok, null)
+            .setNegativeButton(R.string.undo) { _, _ ->
+                restore { PickedBackup.Own(snapshot.readText(), trusted = true) }
+            }
+            .show()
     }
 
     private fun displayName(uri: Uri): String? = runCatching {
@@ -127,17 +145,19 @@ class BackupTransfer(
         }
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    private fun restore(picked: PickedBackup) {
+    // The backup is read off the main thread, like every file here.
+    private fun restore(read: suspend () -> PickedBackup) {
         val app = activity.applicationContext
         activity.lifecycleScope.launch {
             val outcome = withContext(NonCancellable) {
                 runCatching {
-                    viewModel().importPicked(picked)
+                    viewModel().importPicked(withContext(Dispatchers.IO) { read() })
                 }
             }
             outcome.onSuccess { result ->
                 Toast.makeText(app, result.summary(app.resources), Toast.LENGTH_LONG).show()
                 if (!activity.isDestroyed) onImported()
+                result.undo?.takeIf { offersUndo }?.let(::offerUndo)
             }.onFailure {
                 Toast.makeText(
                     app, app.getString(R.string.backup_import_failed, it.reason(app)), Toast.LENGTH_LONG

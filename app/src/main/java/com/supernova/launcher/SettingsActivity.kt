@@ -179,7 +179,7 @@ class SettingsActivity : AppCompatActivity() {
         render()
     }
 
-    private val backup = com.supernova.launcher.ui.BackupTransfer(this, { viewModel })
+    private val backup = com.supernova.launcher.ui.BackupTransfer(this, { viewModel }, offersUndo = true)
 
     // The Permissions page: a grant or refusal shows on the row at once. A
     // refusal that comes back at once came without a dialog: the system
