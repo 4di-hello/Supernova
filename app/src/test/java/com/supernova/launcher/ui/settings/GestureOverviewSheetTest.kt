@@ -13,6 +13,26 @@ import org.junit.Test
 
 class GestureOverviewSheetTest {
 
+    private val words = GestureOverviewSheet.Words(
+        dock = "Dock", folder = "Folder", page = { "Page $it" }, appDefault = "App default", unnamed = "Set"
+    )
+
+    @Test
+    fun sortsByNameAndNamesASwipeStoredWithoutItsLabel() {
+        val model = LauncherModel(
+            items = listOf(
+                LauncherItem(id = "1", itemType = ItemType.APP, label = "maps", swipeActionDown = "a/b"),
+                LauncherItem(
+                    id = "2", itemType = ItemType.APP, label = "Chat", swipeAction = "c/d", swipeLabel = "Open"
+                )
+            )
+        )
+
+        val titles = GestureOverviewSheet.entries(model, emptyList(), words).map { it.title }
+
+        assertEquals(listOf("Chat · ↑ Open", "maps · ↓ Set"), titles)
+    }
+
     @Test
     fun listsItemAndAppDefaultSwipesAndCountsThemAccurately() {
         val model = LauncherModel(
@@ -47,9 +67,11 @@ class GestureOverviewSheetTest {
         val apps = listOf(LaunchableApp("com.cam", "com.cam.Main", "Camera", 0L))
 
         assertEquals(4, GestureOverviewSheet.count(model))
-        val entries = GestureOverviewSheet.entries(model, apps, "App default")
+        val entries = GestureOverviewSheet.entries(model, apps, words)
         assertEquals(4, entries.size)
-        assertTrue(entries.any { it.itemId == "dock-1" && it.direction == SwipeDirection.UP && it.subtitle == "Dock" })
+        assertTrue(
+            entries.any { it.itemId == "dock-1" && it.direction == SwipeDirection.UP && it.subtitle == "Dock" }
+        )
         assertTrue(entries.any { it.itemId == "dock-1" && it.direction == SwipeDirection.RIGHT })
         assertTrue(
             entries.any { it.itemId == "folder-1" && it.direction == SwipeDirection.LEFT && it.subtitle == "Page 2" }

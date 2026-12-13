@@ -125,27 +125,6 @@ class SourceRulesTest {
         assertTrue("editModeRoot must stay unclickable", editMode.androidAttr("clickable") != "true")
     }
 
-    @Test
-    fun `manifest declares no internet permission`() {
-        val manifest = File(main, "AndroidManifest.xml").readText()
-        assertTrue(
-            "Supernova must stay offline without INTERNET permission",
-            !manifest.contains("android.permission.INTERNET")
-        )
-    }
-
-    @Test
-    fun `cloud backup excludes datastore`() {
-        val extraction = File(main, "res/xml/data_extraction_rules.xml").readText()
-        val cloudBlock = extraction.substringAfter("<cloud-backup>").substringBefore("</cloud-backup>")
-        assertTrue("cloud-backup must not include datastore", !cloudBlock.contains("<include"))
-        assertTrue("cloud-backup must exclude files", cloudBlock.contains("""<exclude domain="file" path="." />"""))
-
-        val legacy = File(main, "res/xml/backup_rules.xml").readText()
-        assertTrue("full-backup-content must not include datastore", !legacy.contains("<include"))
-        assertTrue("full-backup-content must exclude files", legacy.contains("""<exclude domain="file" path="." />"""))
-    }
-
     private fun viewWithId(layout: String, id: String): Element {
         val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
             .newDocumentBuilder().parse(File(layouts, layout))

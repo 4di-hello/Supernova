@@ -25,10 +25,12 @@ import com.supernova.launcher.search.ContactSearchProvider
 import com.supernova.launcher.search.MathSearchProvider
 import com.supernova.launcher.search.SearchOrchestrator
 import com.supernova.launcher.search.SearchResult
+import com.supernova.launcher.search.SettingsSearchProvider
 import com.supernova.launcher.search.ShortcutSearchProvider
 import com.supernova.launcher.search.WebProvider
 import com.supernova.launcher.search.SearchChip
 import com.supernova.launcher.search.WebSearchProvider
+import com.supernova.launcher.ui.settings.SettingsSearchIndex
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
 import kotlinx.coroutines.CoroutineScope
@@ -422,7 +424,11 @@ class SearchController(
             ),
             ContactSearchProvider(context.applicationContext) {
                 viewModel.state.value.prefs.searchContactCards
-            }
+            },
+            SettingsSearchProvider(
+                index = { SettingsSearchIndex.build(context, viewModel) },
+                prefs = { viewModel.state.value.prefs }
+            )
         )
         return SearchOrchestrator(
             immediateProviders = immediate,
@@ -440,6 +446,7 @@ class SearchController(
             com.supernova.launcher.search.FolderSearchProvider.ID -> prefs.searchFolders
             com.supernova.launcher.search.CardSearchProvider.ID -> prefs.searchCards && hasCards
             ContactSearchProvider.ID -> prefs.searchContacts
+            SettingsSearchProvider.ID -> prefs.searchSettings
             else -> true
         }
     }
@@ -610,6 +617,10 @@ class SearchController(
         },
         onFolder = { folder ->
             onOpenFolder(folder)
+            surface.dismiss()
+        },
+        onSetting = { setting ->
+            SettingsSearchProvider.open(binding.root.context, setting)
             surface.dismiss()
         },
         onAppInfo = { app ->

@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The layout and settings go to Android's cloud backup only where it is
+     end-to-end encrypted with the phone's screen lock: they name hidden apps,
+     stored shortcuts and photos. A phone-to-phone transfer is local. -->
 <data-extraction-rules>
-    <!-- Never upload launcher layouts, hidden apps, or custom shortcuts to cloud backup. -->
-    <cloud-backup>
-        <exclude domain="file" path="." />
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="database" path="." />
-        <exclude domain="root" path="." />
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="datastore/supernova_store.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="datastore/supernova_store.preferences_pb" />

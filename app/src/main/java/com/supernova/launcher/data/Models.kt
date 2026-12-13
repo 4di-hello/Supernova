@@ -141,8 +141,9 @@ data class AppOverride(
     // Per-app icon variant when no explicit icon is set: THEMED (system
     // monochrome) or ORIGINAL (the app's own icon, unshaped); null = default.
     val iconVariant: String? = null,
-    // App-wide default 4-way swipes inherited by every placed copy of this app
-    // unless that copy overrides the same direction.
+    // App-wide default swipes: every copy of this app on the home screen
+    // does them, in a direction it has no swipe of its own for
+    // (gesture/IconSwipe).
     val swipeUp: String? = null,
     val swipeUpLabel: String? = null,
     val swipeDown: String? = null,
@@ -390,7 +391,7 @@ data class LauncherPrefs(
     // is invisible without it, so it stays on by default; it only ever draws
     // on icons that actually carry one.
     val iconSwipeIndicator: Boolean = true,
-    // Hex color for the icon swipe indicator bars; "" follows the icon label color.
+    // The mark's color; "" draws it in the label's (SwipeIndicatorDrawable).
     val iconSwipeIndicatorColor: String = "",
     // Draw adaptive icons' monochrome layer, palette-tinted (API 33+).
     val themedIcons: Boolean = false,
@@ -413,6 +414,9 @@ data class LauncherPrefs(
     val folderPreviewStyle: FolderPreviewStyle = FolderPreviewStyle.GRID,
     // Draw the first member large in the preview, remaining members small.
     val folderPrioritizeFirst: Boolean = false,
+    // The tiled previews show the folder's first apps in order, not the
+    // open window's top-left corner (FolderPreviewPick).
+    val folderPreviewInOrder: Boolean = false,
     // 0 = derive from member count.
     val folderColumns: Int = 0,
     val folderCloseOnLaunch: Boolean = true,
@@ -523,6 +527,9 @@ data class LauncherPrefs(
     val searchContactCards: Boolean = true,
     // Custom cards match by name and render as full cards in the results.
     val searchCards: Boolean = true,
+    // Supernova's own settings, from two letters typed on, open on the row
+    // found. On by default.
+    val searchSettings: Boolean = true,
     val searchCalculator: Boolean = true,
     // Apps hidden from the drawer still turn up in search. Off by default.
     val searchHiddenApps: Boolean = false,

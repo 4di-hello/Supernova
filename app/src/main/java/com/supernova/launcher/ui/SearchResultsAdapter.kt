@@ -56,6 +56,8 @@ class SearchResultsAdapter(
         val onCopyCalculation: (String) -> Unit,
         val onFrequentApp: (View, LaunchableApp) -> Unit,
         val onFolder: (SearchResult.Folder) -> Unit,
+        // One of Supernova's own settings: Settings, on its row.
+        val onSetting: (SearchResult.Setting) -> Unit = {},
         // The top hit's gear.
         val onAppInfo: (LaunchableApp) -> Unit,
         // Long-presses on an app, an app shortcut, or a drawer folder: the
@@ -167,6 +169,7 @@ class SearchResultsAdapter(
             is SearchResult.Folder -> "folder/${result.itemId}/${result.groupId}"
             is SearchResult.Shortcut -> "shortcut/${result.userSerial}/${result.packageName}/${result.shortcutId}"
             is SearchResult.Contact -> "contact/${result.contactId}"
+            is SearchResult.Setting -> "setting/${result.sectionTitleRes}/${result.titleRes}"
             is SearchResult.App -> "app/${result.app.userSerial}/${result.app.packageName}/${result.app.className}"
             is SearchResult.Web -> "web"
             is SearchResult.ProviderChips -> "chips"
@@ -209,6 +212,13 @@ class SearchResultsAdapter(
             .filter { topHit == null || it.packageName != topHit.app.packageName }
             .mapTo(rows) { Row.Result(it) }
         results.filterIsInstance<SearchResult.Contact>().mapTo(rows) { Row.Result(it) }
+        // Supernova's own settings, under their own header: they open
+        // Settings, not something on the phone.
+        val settings = results.filterIsInstance<SearchResult.Setting>()
+        if (settings.isNotEmpty()) {
+            rows.add(Row.Header(R.string.settings))
+            settings.mapTo(rows) { Row.Result(it) }
+        }
         // Nothing on the phone matched: said, above the ways to search on.
         if (rows.isEmpty() && showNoMatches) rows.add(Row.Header(R.string.search_no_matches))
         // Every query ends with the providers; the web engine leads them.
@@ -322,6 +332,7 @@ class SearchResultsAdapter(
                 is SearchResult.Shortcut -> (holder as RowHolder).bindShortcut(result)
                 is SearchResult.Contact -> (holder as RowHolder).bindContact(result)
                 is SearchResult.Folder -> (holder as RowHolder).bindFolder(result)
+                is SearchResult.Setting -> (holder as RowHolder).bindSetting(result)
                 is SearchResult.Card -> (holder as CardHolder).bind(result)
                 is SearchResult.Web -> (holder as RowHolder).bindWeb(result)
                 is SearchResult.App, is SearchResult.ProviderChips -> Unit
@@ -691,6 +702,20 @@ class SearchResultsAdapter(
             }
         }
 
+        // The row's title, and under it the page it is on.
+        fun bindSetting(setting: SearchResult.Setting) {
+            reset()
+            binding.resultIcon.setImageResource(R.drawable.ic_menu_settings)
+            tintIcon()
+            binding.resultLabel.text = setting.label
+            binding.resultApp.text = setting.section
+            binding.resultApp.setTextColor(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, APP_NAME_ALPHA)
+            )
+            binding.resultApp.visibility = View.VISIBLE
+            binding.root.contentDescription = "${setting.label}, ${setting.section}"
+            binding.root.setOnClickListener { callbacks.onSetting(setting) }
+        }
 
         private fun tintIcon() {
             ImageViewCompat.setImageTintList(binding.resultIcon, ColorStateList.valueOf(textColor))

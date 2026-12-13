@@ -68,6 +68,7 @@ import com.supernova.launcher.ui.reason
 import com.supernova.launcher.ui.settings.ColorPick
 import com.supernova.launcher.ui.settings.ColorSheet
 import com.supernova.launcher.ui.settings.EnumLabels
+import com.supernova.launcher.ui.settings.GestureOverviewSheet
 import com.supernova.launcher.ui.settings.PreviewController
 import com.supernova.launcher.ui.settings.PreviewKind
 import com.supernova.launcher.ui.settings.SettingItem
@@ -179,7 +180,7 @@ class SettingsActivity : AppCompatActivity() {
         render()
     }
 
-    private val backup = com.supernova.launcher.ui.BackupTransfer(this, { viewModel })
+    private val backup = com.supernova.launcher.ui.BackupTransfer(this, { viewModel }, offersUndo = true)
 
     // The Permissions page: a grant or refusal shows on the row at once. A
     // refusal that comes back at once came without a dialog: the system
@@ -424,6 +425,10 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         com.supernova.launcher.ui.DialogDims.drawDims(theme)
         appliedAccent = ThemeEngine.applySettingsAccent(this, viewModel.state.value.prefs)
+        // Shares from an earlier visit are done with.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runLogged("clear old shares") { com.supernova.launcher.data.ShareStaging.pruneStale(this@SettingsActivity) }
+        }
         appliedText = com.supernova.launcher.ui.theme.CustomAccent.settingsText(this, viewModel.state.value.prefs)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -585,9 +590,6 @@ class SettingsActivity : AppCompatActivity() {
                     recreateForAccent(viewModel.state.value.prefs)
                 }
             },
-            openGestureOverview = {
-                com.supernova.launcher.ui.settings.GestureOverviewSheet.show(this, viewModel)
-            },
             showAutoBackups = ::showAutoBackups,
             editGesture = { gesture ->
                 showActionPicker(getString(EnumLabels.of(gesture)), GestureDefaults.pickerActions) {
@@ -597,6 +599,7 @@ class SettingsActivity : AppCompatActivity() {
             editHomeButton = {
                 showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, ::saveHomeButton)
             },
+            openGestureOverview = { GestureOverviewSheet.show(this, viewModel) },
             pickLockMethod = ::showLockMethodPicker,
             editHiddenApps = ::showHiddenAppsPicker,
             exportBackup = backup::pickExportFile,
@@ -1570,16 +1573,11 @@ class SettingsActivity : AppCompatActivity() {
                     payload = "${pick.app.packageName}/${pick.app.className}@${pick.app.userSerial}",
                     label = pick.app.label
                 )
-                is com.supernova.launcher.ui.ActionPick.Shortcut -> {
-                    com.supernova.launcher.data.ShortcutPins.pinOne(
-                        this, pick.app.packageName, pick.shortcutId, pick.app.userSerial
-                    )
-                    GestureBinding(
-                        GestureAction.LAUNCH_SHORTCUT,
-                        payload = "${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}",
-                        label = pick.label
-                    )
-                }
+                is com.supernova.launcher.ui.ActionPick.Shortcut -> GestureBinding(
+                    GestureAction.LAUNCH_SHORTCUT,
+                    payload = "${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}",
+                    label = pick.label
+                )
                 is com.supernova.launcher.ui.ActionPick.Activity ->
                     GestureBinding(GestureAction.LAUNCH_INTENT, payload = pick.intentUri, label = pick.label)
                 // Only a folder's own swipe rows offer this: there is no
@@ -1601,7 +1599,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun saveHomeButton(binding: GestureBinding) {
-        viewModel.set(Pref.homeButtonAction, GestureDefaults.encodeBinding(binding))
+        viewModel.setHomeButtonBinding(binding)
         // Mirror the legacy pref so old builds and backups derive the same
         // behavior, like badgeStyle keeps badgeCounts in sync.
         viewModel.set(Pref.homeSearch, binding.action == GestureAction.OPEN_SEARCH)
@@ -2039,14 +2037,16 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    // Share a fresh export through a chooser. The payload is staged in
-    // cacheDir/share, the only path the manifest FileProvider exposes.
+    // Share a fresh export through a chooser, staged by ShareStaging.
     private fun shareBackup() {
         lifecycleScope.launch {
             runLogged("share backup") {
                 val payload = viewModel.exportBackup()
-                val file = com.supernova.launcher.security.ShareStaging.stageBackup(cacheDir, payload)
-                val uri = com.supernova.launcher.security.ShareStaging.uriFor(this@SettingsActivity, file)
+                val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.supernova.launcher.data.ShareStaging.stage(
+                        this@SettingsActivity, "backup-${System.currentTimeMillis()}.json", payload
+                    )
+                }
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("application/json")
                     .putExtra(Intent.EXTRA_STREAM, uri)
@@ -2086,25 +2086,25 @@ class SettingsActivity : AppCompatActivity() {
             .setPositiveButton(R.string.crash_log_share_button) { _, _ -> shareCrashLog() }
             .setNeutralButton(R.string.crash_log_clear) { _, _ ->
                 SupernovaApp.crashLog(this).delete()
-                com.supernova.launcher.security.ShareStaging.clearCrashLogs(cacheDir)
+                // The copy staged for an earlier share goes with it.
+                runLogged("clear shared crash log") {
+                    com.supernova.launcher.data.ShareStaging.forget(this, CRASH_LOG_SHARE_NAME)
+                }
                 render()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    // Staged in cacheDir/share like the backup, the only path the manifest
-    // FileProvider exposes.
+    // Staged by ShareStaging like the backup.
     private fun shareCrashLog() {
         runLogged("share crash log") {
             val header = "Supernova ${SupernovaApp.versionLabel(this)}\n" +
                 "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
                 "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n"
-            val file = com.supernova.launcher.security.ShareStaging.stageCrashLog(
-                cacheDir,
-                header + SupernovaApp.crashLog(this).readText()
+            val uri = com.supernova.launcher.data.ShareStaging.stage(
+                this, CRASH_LOG_SHARE_NAME, header + SupernovaApp.crashLog(this).readText()
             )
-            val uri = com.supernova.launcher.security.ShareStaging.uriFor(this, file)
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_STREAM, uri)
@@ -2693,6 +2693,7 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val DISABLED_ALPHA = 0.38f
+        private const val CRASH_LOG_SHARE_NAME = "supernova-crash-log.txt"
         // The drawer grid preview at Auto: portrait rows and columns, and the
         // landscape box's short and long side.
         private const val AUTO_PREVIEW_ROWS = 6

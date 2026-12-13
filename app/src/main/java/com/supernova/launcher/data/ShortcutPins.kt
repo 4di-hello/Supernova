@@ -3,103 +3,101 @@ package com.supernova.launcher.data
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.os.UserManager
+import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.IconSwipe
+import com.supernova.launcher.gesture.SwipeDirection
 import com.supernova.launcher.runLogged
 
-// Every app shortcut on the home screen, on an icon swipe, or on a home gesture
-// is pinned to this launcher so startShortcut keeps working even if the owning
-// app rotates its dynamic shortcuts. On backup restore, Android drops the old
-// install's pins, so every shortcut target across items, swipes, app defaults,
-// and gestures is re-pinned here.
+// Every app shortcut on the home screen is pinned to this launcher (see
+// LauncherActivity.pinShortcut), and so is every one an icon swipe or a home
+// gesture opens: an app takes a shortcut it offered (a chat, a route) off its
+// list when it likes, and only a pinned one still starts then. A restored
+// layout's pins are gone when the
+// layout comes from another install - Android drops a launcher's pins with
+// it - so they are asked for again. Only a shortcut the app still offers
+// (dynamic or manifest) can be pinned again; a pin-only one (an app's "add
+// to home screen") went with the old install and only its app can make it
+// again.
 internal object ShortcutPins {
 
     data class Owner(val packageName: String, val userSerial: Long)
 
-    // Collects every app shortcut (owner -> shortcut ids) referenced by home
-    // items, 4-way icon swipes, app-wide default swipes, and home gestures.
+    // The app shortcuts a layout and its settings open, by app and user: its
+    // shortcut icons, its icons' swipes, and the home gestures' and home
+    // button's targets, and the apps' default swipes. Launcher actions and
+    // intents are no app shortcuts.
     fun wanted(
         items: List<LauncherItem>,
-        appOverrides: Map<String, AppOverride> = emptyMap(),
-        gestureBindings: Set<String> = emptySet(),
-        homeButtonAction: String = ""
+        prefs: LauncherPrefs? = null,
+        appOverrides: Map<String, AppOverride> = emptyMap()
     ): Map<Owner, Set<String>> {
-        val pairs = ArrayList<Pair<Owner, String>>()
-        collectFromItems(items, pairs)
-        collectFromOverrides(appOverrides, pairs)
-        collectFromGestures(gestureBindings, homeButtonAction, pairs)
-        return pairs.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
-    }
-
-    private fun collectFromItems(items: List<LauncherItem>, out: MutableList<Pair<Owner, String>>) {
-        items.forEach { item ->
-            if (item.itemType == ItemType.SHORTCUT && item.intentUri == null) {
-                val pkg = item.packageName
-                val id = item.shortcutId
-                if (pkg != null && id != null) out += Owner(pkg, item.userSerial) to id
+        val icons = items.asSequence()
+            .filter { it.itemType == ItemType.SHORTCUT && it.intentUri == null }
+            .mapNotNull { item ->
+                val pkg = item.packageName ?: return@mapNotNull null
+                val id = item.shortcutId ?: return@mapNotNull null
+                Owner(pkg, item.userSerial) to id
             }
-            listOf(item.swipeAction, item.swipeActionDown, item.swipeActionLeft, item.swipeActionRight)
-                .mapNotNull { parseShortcutTarget(it, item.userSerial) }
-                .forEach(out::add)
+        val swipes = items.asSequence().flatMap { item ->
+            SwipeDirection.entries.asSequence()
+                .mapNotNull { IconSwipe.ownSwipe(item, it)?.action }
+                .mapNotNull { target(it, item.userSerial) }
         }
-    }
-
-    private fun collectFromOverrides(
-        appOverrides: Map<String, AppOverride>,
-        out: MutableList<Pair<Owner, String>>
-    ) {
-        appOverrides.forEach { (key, override) ->
-            val defaultSerial = key.substringBefore('/').toLongOrNull() ?: 0L
-            listOf(override.swipeUp, override.swipeDown, override.swipeLeft, override.swipeRight)
-                .mapNotNull { parseShortcutTarget(it, defaultSerial) }
-                .forEach(out::add)
+        val appDefaults = appOverrides.asSequence().flatMap { (key, override) ->
+            val serial = key.substringBefore('/').toLongOrNull() ?: 0L
+            SwipeDirection.entries.asSequence()
+                .mapNotNull { IconSwipe.appDefaultSwipe(override, it)?.action }
+                .mapNotNull { target(it, serial) }
         }
+        val gestures = prefs?.let(::gestureTargets).orEmpty().asSequence().mapNotNull { target(it, 0L) }
+        return (icons + swipes + appDefaults + gestures)
+            .groupBy({ it.first }, { it.second })
+            .mapValues { it.value.toSet() }
     }
 
-    private fun collectFromGestures(
-        gestureBindings: Set<String>,
-        homeButtonAction: String,
-        out: MutableList<Pair<Owner, String>>
-    ) {
-        val bindings = GestureDefaults.decode(gestureBindings).values +
-            listOfNotNull(homeButtonAction.takeIf { it.isNotEmpty() }?.let(GestureDefaults::decodeBinding))
-        bindings
-            .filter { it.action == GestureAction.LAUNCH_SHORTCUT }
-            .mapNotNull { parseShortcutTarget(it.payload, 0L) }
-            .forEach(out::add)
+    // A stored launch target's shortcut, "pkg|shortcutId", with its profile
+    // ("@serial"), or the swiped icon's for an older one stored without.
+    // Null for anything else: an app, an action, an intent.
+    internal fun target(raw: String?, fallbackSerial: Long): Pair<Owner, String>? {
+        if (raw.isNullOrBlank() || raw.startsWith(ActionShortcut.PREFIX) || raw.startsWith("intent:")) return null
+        val (body, serial) = LaunchTarget.parse(raw)
+        val pkg = body.substringBefore('|', "")
+        val id = body.substringAfter('|', "")
+        return if (pkg.isEmpty() || id.isEmpty()) null else Owner(pkg, serial ?: fallbackSerial) to id
     }
 
-    // Parses "pkg|shortcutId[@serial]" into (Owner, shortcutId); null for non-shortcuts.
-    internal fun parseShortcutTarget(raw: String?, fallbackSerial: Long): Pair<Owner, String>? {
-        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() && '|' in it && "://" !in it && !it.startsWith("intent:") }
-            ?: return null
-        val (target, serial) = LaunchTarget.parse(trimmed)
-        val pkg = target.substringBefore('|')
-        val id = target.substringAfter('|', "")
-        return if (pkg.isNotEmpty() && id.isNotEmpty()) Owner(pkg, serial ?: fallbackSerial) to id else null
+    private fun gestureTargets(prefs: LauncherPrefs): List<String> {
+        val bound = GestureDefaults.decode(prefs.gestureBindings).values +
+            GestureDefaults.decodeBinding(prefs.homeButtonAction)
+        return bound.filter { it.action == GestureAction.LAUNCH_SHORTCUT }.mapNotNull { it.payload }
     }
 
-    // Immediately pins a single picked shortcut when assigned to a swipe or gesture.
-    fun pinOne(context: Context, packageName: String, shortcutId: String, userSerial: Long) {
-        pinAll(context, mapOf(Owner(packageName, userSerial) to setOf(shortcutId)))
-    }
-
+    // pinShortcuts sets an app's whole pinned list, so it is the list already
+    // pinned plus the missing ones; ids the app no longer has are skipped by
+    // the system. Needs the home role, so it is a no-op until then.
     fun repin(
         context: Context,
         items: List<LauncherItem>,
-        appOverrides: Map<String, AppOverride> = emptyMap(),
-        gestureBindings: Set<String> = emptySet(),
-        homeButtonAction: String = ""
-    ) {
-        pinAll(context, wanted(items, appOverrides, gestureBindings, homeButtonAction))
+        prefs: LauncherPrefs? = null,
+        appOverrides: Map<String, AppOverride> = emptyMap()
+    ) = pin(context, wanted(items, prefs, appOverrides))
+
+    // The shortcut a gesture or an icon swipe was just set to, pinned right
+    // away; anything else it was set to is left alone.
+    fun pinTarget(context: Context, raw: String?, fallbackSerial: Long) {
+        val (owner, id) = target(raw, fallbackSerial) ?: return
+        pin(context, mapOf(owner to setOf(id)))
     }
 
-    private fun pinAll(context: Context, targets: Map<Owner, Set<String>>) {
-        val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return
-        val users = context.getSystemService(UserManager::class.java)
-        val isHome = runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
-        if (users == null || !isHome) return
-        targets.forEach { (owner, ids) ->
+    private fun pin(context: Context, wanted: Map<Owner, Set<String>>) {
+        // Only the home app may pin; until this launcher is it, nothing is.
+        val launcherApps = context.getSystemService(LauncherApps::class.java)?.takeIf { apps ->
+            wanted.isNotEmpty() && runCatching { apps.hasShortcutHostPermission() }.getOrDefault(false)
+        } ?: return
+        val users = context.getSystemService(UserManager::class.java) ?: return
+        wanted.forEach { (owner, ids) ->
             val user = users.getUserForSerialNumber(owner.userSerial) ?: return@forEach
             runLogged("re-pin shortcuts") {
                 val query = LauncherApps.ShortcutQuery()

@@ -1106,6 +1106,10 @@ class LauncherActivity :
         MainStallWatch.start()
         startedSinceResume = true
         widgets.startListening()
+        // A backup or crash log shared from Settings an hour ago is done with.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runLogged("clear old shares") { com.supernova.launcher.data.ShareStaging.pruneStale(this@LauncherActivity) }
+        }
         val filter = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED)
@@ -3018,27 +3022,30 @@ class LauncherActivity :
     }
 
     @SuppressLint("WrongConstant", "PrivateApi")
+    // The status bar service reached by reflection, where the platform still
+    // lets it; where it doesn't (a hidden API a later Android closes), the
+    // accessibility service's own notifications action, if it is on.
     private fun expandNotificationShade() {
-        val statusBarService = getSystemService("statusbar")
-        val statusBarManagerClass = statusBarService?.let {
-            runCatching { Class.forName("android.app.StatusBarManager") }.getOrNull()
-        }
-        if (statusBarService != null && statusBarManagerClass != null) {
-            val candidateMethods = listOf("expandNotificationsPanel", "expand")
-            for (methodName in candidateMethods) {
-                val method = runCatching {
-                    statusBarManagerClass.getMethod(methodName)
-                }.getOrNull() ?: runCatching {
-                    statusBarManagerClass.getDeclaredMethod(methodName).apply { isAccessible = true }
-                }.getOrNull()
-                if (method != null && runCatching { method.invoke(statusBarService) }.isSuccess) {
-                    return
-                }
+        if (!expandNotificationShadeViaStatusBar()) SupernovaAccessibilityService.showNotifications()
+    }
+
+    private fun expandNotificationShadeViaStatusBar(): Boolean {
+        val service = getSystemService("statusbar")
+        val managerClass = runCatching { Class.forName("android.app.StatusBarManager") }
+            .onFailure { Log.w("Supernova", "Unable to resolve StatusBarManager", it) }.getOrNull()
+        val expanded = if (service == null || managerClass == null) {
+            null
+        } else {
+            listOf("expandNotificationsPanel", "expand").firstNotNullOfOrNull { name ->
+                val method = runCatching { managerClass.getMethod(name) }.getOrNull()
+                    ?: runCatching { managerClass.getDeclaredMethod(name).apply { isAccessible = true } }.getOrNull()
+                method?.let { runCatching { it.invoke(service) } }?.takeIf { it.isSuccess }
             }
         }
-        if (!SupernovaAccessibilityService.showNotifications()) {
+        if (expanded == null && service != null && managerClass != null) {
             Log.w("Supernova", "Unable to expand notification shade from launcher")
         }
+        return expanded != null
     }
 
     private fun hideDrawer(instant: Boolean = false) {
@@ -3490,10 +3497,11 @@ class LauncherActivity :
             .show()
     }
 
-    // Fires an arbitrary intent stored on an item (an activity chosen from the
-    // picker, or a legacy created shortcut). Reuses the app-launch reveal.
+    // Fires an intent stored on an item (an activity chosen from the picker,
+    // or a legacy created shortcut), as StoredIntents allows it. Reuses the
+    // app-launch reveal.
     private fun launchIntentUri(uri: String, anchor: View?) {
-        val intent = com.supernova.launcher.security.SafeIntent.parseForLaunch(this, uri)
+        val intent = com.supernova.launcher.data.StoredIntents.launchable(this, uri)
         if (intent == null) {
             Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
             return
@@ -4536,9 +4544,7 @@ class LauncherActivity :
                 save("$component@${pick.app.userSerial}", pick.app.label)
             }
             is com.supernova.launcher.ui.ActionPick.Shortcut -> {
-                com.supernova.launcher.data.ShortcutPins.pinOne(
-                    this, pick.app.packageName, pick.shortcutId, pick.app.userSerial
-                )
+                // The view model pins the shortcut when it saves the target.
                 save("${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}", pick.label)
             }
             is com.supernova.launcher.ui.ActionPick.Activity -> save(pick.intentUri, pick.label)
@@ -5427,10 +5433,12 @@ class LauncherActivity :
             item, viewModel.state.value.model.appOverrides
         )
         iconBinding.icon.foreground = if (prefs.iconSwipeIndicator && boundSwipes.any) {
-            val fallback = LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
-            val markColor = LabelStyler.parseColor(prefs.iconSwipeIndicatorColor, fallback)
             com.supernova.launcher.ui.SwipeIndicatorDrawable(
-                resources.displayMetrics.density, markColor, boundSwipes
+                resources.displayMetrics.density,
+                com.supernova.launcher.ui.SwipeIndicatorDrawable.color(
+                    prefs, LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
+                ),
+                boundSwipes
             )
         } else {
             null

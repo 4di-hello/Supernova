@@ -2,12 +2,12 @@ package com.supernova.launcher.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
 import android.util.Base64
-import androidx.core.graphics.scale
 import com.supernova.launcher.runLogged
 import java.io.ByteArrayOutputStream
 
@@ -67,18 +67,11 @@ object GalleryIconCodec {
 
     private fun drawableToBitmap(drawable: android.graphics.drawable.Drawable): Bitmap? {
         (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { bmp ->
-            val (w, h) = com.supernova.launcher.security.SafeBitmapDecode.boundedDrawableSize(
-                bmp.width, bmp.height, ICON_SIZE, com.supernova.launcher.security.SafeBitmapDecode.MAX_DIMENSION
-            )
-            return if (w == bmp.width && h == bmp.height) {
-                bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, false)
-            } else {
-                bmp.scale(w, h)
-            }
+            return bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, false)
         }
-        val (w, h) = com.supernova.launcher.security.SafeBitmapDecode.boundedDrawableSize(
-            drawable.intrinsicWidth, drawable.intrinsicHeight, ICON_SIZE, ICON_SIZE
-        )
+        // Drawn no bigger than the crop needs: an app's drawable can claim
+        // any size, and a huge one ran the launcher out of memory.
+        val (w, h) = OutsidePictures.drawnSize(drawable.intrinsicWidth, drawable.intrinsicHeight)
         return runLogged("encode picture") {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
@@ -88,8 +81,12 @@ object GalleryIconCodec {
         }.getOrNull()
     }
 
-    fun decode(base64: String): Bitmap? =
-        com.supernova.launcher.security.SafeBitmapDecode.decodeBase64(base64, ICON_SIZE)
+    // A stored picture back as a bitmap. It may have come in from a backup
+    // file, so it is read like any picture from outside.
+    fun decode(base64: String): Bitmap? = runLogged("decode stored picture") {
+        if (base64.length > OutsidePictures.MAX_BASE64_CHARS) return@runLogged null
+        OutsidePictures.decode(Base64.decode(base64, Base64.DEFAULT))
+    }.getOrNull()
 
     private fun encodeAt(source: Bitmap, size: Int): String {
         val cropped = centerCrop(source, size)

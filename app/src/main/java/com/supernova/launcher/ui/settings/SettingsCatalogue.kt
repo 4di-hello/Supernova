@@ -64,7 +64,6 @@ object SettingsCatalogue {
     // Dialogs and system flows live in SettingsActivity; the catalogue only
     // needs to trigger them. Every hook defaults to a no-op so the settings
     // search index can instantiate the catalogue purely for its titles.
-    @Suppress("LongParameterList")
     class Actions(
         // Every plain single-choice setting: the catalogue builds the Choice
         // (its values, labels and setter) and the activity only shows it.
@@ -84,8 +83,8 @@ object SettingsCatalogue {
         val showLicense: () -> Unit = {},
         val showWhatsNew: () -> Unit = {},
         val editGesture: (Gesture) -> Unit = {},
-        val openGestureOverview: () -> Unit = {},
         val editHomeButton: () -> Unit = {},
+        val openGestureOverview: () -> Unit = {},
         val pickLockMethod: () -> Unit = {},
         val editHiddenApps: () -> Unit = {},
         val editSearchChips: () -> Unit = {},
@@ -427,7 +426,7 @@ object SettingsCatalogue {
                 // follow both unless they are given their own.
                 SettingItem.Slider(
                     R.string.icon_size,
-                    min = 70, max = 200,
+                    min = Pref.ICON_SCALE_MIN_PERCENT, max = 200,
                     step = 5,
                     get = { (it.iconScale * 100f).roundToInt() },
                     set = { viewModel.set(Pref.iconScale, it / 100f) },
@@ -738,7 +737,7 @@ object SettingsCatalogue {
                 ).waitsOn(R.string.dock_enabled, dockOff),
                 SettingItem.Slider(
                     R.string.dock_icon_scale,
-                    min = 70, max = 200,
+                    min = Pref.ICON_SCALE_MIN_PERCENT, max = 200,
                     step = 5,
                     get = { (it.dockIconScale * 100f).roundToInt() },
                     set = { viewModel.set(Pref.dockIconScale, it / 100f) },
@@ -916,7 +915,7 @@ object SettingsCatalogue {
                 ),
                 SettingItem.Slider(
                     R.string.drawer_icon_scale,
-                    min = 70, max = 200,
+                    min = Pref.ICON_SCALE_MIN_PERCENT, max = 200,
                     step = 5,
                     get = { (it.drawerIconScale * 100f).roundToInt() },
                     set = { viewModel.set(Pref.drawerIconScale, it / 100f) },
@@ -1185,6 +1184,11 @@ object SettingsCatalogue {
                     R.string.search_cards,
                     get = { it.searchCards },
                     set = { viewModel.set(Pref.searchCards, it) }
+                ),
+                SettingItem.Toggle(
+                    R.string.search_settings,
+                    get = { it.searchSettings },
+                    set = { viewModel.set(Pref.searchSettings, it) }
                 ),
                 SettingItem.Toggle(
                     R.string.search_calculator,
@@ -1504,6 +1508,17 @@ object SettingsCatalogue {
                     { it.folderPreviewStyle }, { EnumLabels.of(it) },
                     onPick = { viewModel.set(Pref.folderPreviewStyle, it) }
                 ).hiddenWhen { needsOff(R.string.folder_prioritize_first, it.folderPrioritizeFirst) },
+                // Only the tiled styles show a corner of the window; every
+                // other style reads the first apps already.
+                SettingItem.Toggle(
+                    R.string.folder_preview_in_order,
+                    get = { it.folderPreviewInOrder },
+                    set = { viewModel.set(Pref.folderPreviewInOrder, it) },
+                    subtitle = R.string.folder_preview_in_order_summary
+                ).hiddenWhen {
+                    needsOff(R.string.folder_prioritize_first, it.folderPrioritizeFirst)
+                        ?: dependsOn(R.string.folder_preview_style, it.folderPreviewStyle !in TILED_PREVIEWS)
+                },
                 SettingItem.Row(
                     R.string.folder_icon_appearance,
                     onClick = actions.editFolderIcon
@@ -1530,7 +1545,7 @@ object SettingsCatalogue {
                 ),
                 SettingItem.Slider(
                     R.string.folder_icon_scale,
-                    min = 70, max = 200,
+                    min = Pref.ICON_SCALE_MIN_PERCENT, max = 200,
                     step = 5,
                     get = { (it.folderIconScale * 100f).roundToInt() },
                     set = { viewModel.set(Pref.folderIconScale, it / 100f) },
@@ -1957,13 +1972,8 @@ object SettingsCatalogue {
                 rows.gestureRow(Gesture.DOUBLE_TAP),
                 rows.gestureRow(Gesture.DOUBLE_TAP_SWIPE_UP),
                 rows.gestureRow(Gesture.DOUBLE_TAP_SWIPE_DOWN),
-                SettingItem.Header(R.string.group_two_fingers),
-                rows.gestureRow(Gesture.PINCH_IN),
-                rows.gestureRow(Gesture.PINCH_OUT),
-                rows.gestureRow(Gesture.TWO_FINGER_SWIPE_UP),
-                rows.gestureRow(Gesture.TWO_FINGER_SWIPE_DOWN),
-                rows.gestureRow(Gesture.TWO_FINGER_ROTATE_CW),
-                rows.gestureRow(Gesture.TWO_FINGER_ROTATE_CCW),
+                // The swipes set on single icons, which each icon's edit
+                // sheet holds: here all of them in one list.
                 SettingItem.Row(
                     R.string.icon_swipes_overview,
                     subtitle = { _ ->
@@ -1976,6 +1986,13 @@ object SettingsCatalogue {
                     },
                     onClick = actions.openGestureOverview
                 ),
+                SettingItem.Header(R.string.group_two_fingers),
+                rows.gestureRow(Gesture.PINCH_IN),
+                rows.gestureRow(Gesture.PINCH_OUT),
+                rows.gestureRow(Gesture.TWO_FINGER_SWIPE_UP),
+                rows.gestureRow(Gesture.TWO_FINGER_SWIPE_DOWN),
+                rows.gestureRow(Gesture.TWO_FINGER_ROTATE_CW),
+                rows.gestureRow(Gesture.TWO_FINGER_ROTATE_CCW),
                 // The Home button pressed while home shows.
                 SettingItem.Header(R.string.group_home_button),
                 // Supersedes the legacy homeSearch toggle; the pref remains
@@ -2366,6 +2383,8 @@ object SettingsCatalogue {
 // null while nothing hides the row.
 private fun needsOn(@StringRes setting: Int, missing: Boolean, @StringRes page: Int = 0) =
     SettingItem.HiddenBy(setting, SettingItem.HiddenBy.Needs.ON, page).takeIf { missing }
+
+private val TILED_PREVIEWS = setOf(FolderPreviewStyle.GRID, FolderPreviewStyle.GRID_3X3)
 
 private fun needsOff(@StringRes setting: Int, set: Boolean, @StringRes page: Int = 0) =
     SettingItem.HiddenBy(setting, SettingItem.HiddenBy.Needs.OFF, page).takeIf { set }

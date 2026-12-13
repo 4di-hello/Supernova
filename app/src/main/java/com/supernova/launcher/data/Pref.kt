@@ -120,7 +120,10 @@ class ChoicePref<E : Enum<E>> internal constructor(
 // LauncherPreferences.set all follow from the two. The key strings are the
 // stored format: renaming one orphans what users have saved under it.
 object Pref {
-    private const val ICON_SCALE_MIN = 0.7f
+    // The smallest an icon is made, in percent: the Size sliders start here
+    // and the stored value can't go below it.
+    const val ICON_SCALE_MIN_PERCENT = 50
+    private const val ICON_SCALE_MIN = ICON_SCALE_MIN_PERCENT / 100f
     private const val ICON_SCALE_MAX = 2f
     private const val BADGE_SCALE_MIN = 0.6f
     private const val BADGE_SCALE_MAX = 1.6f
@@ -271,6 +274,7 @@ object Pref {
     val badgeOnCorner = bool("badge_on_corner")
     val folderPreviewStyle = choice("folder_preview_style", FolderPreviewStyle.entries)
     val folderPrioritizeFirst = bool("folder_prioritize_first")
+    val folderPreviewInOrder = bool("folder_preview_in_order")
     val folderColumns = int("folder_columns", 0..GridLimits.FOLDER_COLUMNS_BIG)
     val folderCloseOnLaunch = bool("folder_close_on_launch")
     val folderIconScale = float("folder_icon_scale", ICON_SCALE_MIN..ICON_SCALE_MAX)
@@ -323,6 +327,7 @@ object Pref {
     val searchAppsOneRow = bool("search_apps_one_row")
     val searchContactCards = bool("search_contact_cards")
     val searchCards = bool("search_cards")
+    val searchSettings = bool("search_settings")
     val searchCalculator = bool("search_calculator")
     val searchHiddenApps = bool("search_hidden_apps")
     val searchHistory = bool("search_history")

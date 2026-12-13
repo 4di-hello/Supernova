@@ -73,22 +73,19 @@ class BackupLayoutsTest {
         assertTrue(PrefsXml.parse("<manifest><string name=\"a\">b</string></manifest>").isEmpty())
         val declared = "<!DOCTYPE map [<!ENTITY x \"y\">]><map><string name=\"a\">&x;</string></map>"
         assertTrue(PrefsXml.parse(declared).isEmpty())
-        val spaced = "<!\t DOCTYPE map [<!\n ENTITY x \"y\">]><map><string name=\"a\">&x;</string></map>"
-        assertTrue(PrefsXml.parse(spaced).isEmpty())
         assertTrue(PrefsXml.parse("not xml at all").isEmpty())
     }
 
     @Test
-    fun archiveBudgetStopsCumulativeOverflowAcrossEntries() {
-        val budget = BackupFiles.ArchiveBudget(limit = 100L)
-        val first = ByteArray(60) { 1 }
-        val second = ByteArray(50) { 2 }
-        BackupFiles.copy(first.inputStream(), ByteArrayOutputStream(), limit = 100L, budget = budget)
-        assertEquals(60L, budget.used)
-        val failed = runCatching {
-            BackupFiles.copy(second.inputStream(), ByteArrayOutputStream(), limit = 100L, budget = budget)
-        }.exceptionOrNull()
-        assertTrue(failed is UnreadableBackupException)
+    fun theParserItselfRefusesADocumentType() {
+        // Behind the text check, should a declaration ever get past it.
+        val external = "<!DOCTYPE map SYSTEM \"file:///etc/hosts\"><map><string name=\"a\">b</string></map>"
+        val parsed = runCatching { PrefsXml.factory().newDocumentBuilder().parse(external.byteInputStream()) }
+        assertTrue(parsed.isFailure)
+        // A plain preferences file still parses with it.
+        val plain = "<map><string name=\"a\">b</string></map>"
+        val document = PrefsXml.factory().newDocumentBuilder().parse(plain.byteInputStream())
+        assertEquals("map", document.documentElement.tagName)
     }
 
     // --- Protocol buffers

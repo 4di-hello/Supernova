@@ -300,6 +300,7 @@
     <string name="swipe_none">Nothing</string>
     <string name="swipe_up_title">Swipe up</string>
     <string name="swipe_down_title">Swipe down</string>
+    <string name="icon_swipe_unnamed">Set</string>
     <string name="swipe_to_open_folder">Swipe to open folder</string>
     <string name="swipe_to_open_folder_summary">Tap opens the first app, swipe up opens the folder</string>
     <string name="open_folder">Open folder</string>
@@ -335,6 +336,7 @@
     <string name="folder_glass_blur">Background blur</string>
     <string name="folder_glass_blur_note">Blurs the wallpaper and icons behind the window</string>
     <string name="icon_swipe_indicator">Mark icons with swipe actions</string>
+    <string name="icon_swipe_indicator_color">Mark color</string>
     <string name="badge_style">Badge style</string>
     <!-- A badge is the mark on an icon whose app has notifications. Dots has no number,
          Numeric dots has one, Dynamic badges shows the notification's icon. -->
@@ -427,6 +429,8 @@
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup. Your other settings stay. Your current setup is saved under Automatic backups first.</string>
     <string name="restore">Restore</string>
+    <string name="backup_restored">Backup restored</string>
+    <string name="undo_restore_message">Undo brings back the layout and settings from before the restore.</string>
     <string name="settings_section_backup">Backup</string>
     <string name="back">Back</string>
 
@@ -742,6 +746,8 @@
     <string name="drawer_pull_to_search">Pull to search</string>
     <string name="folder_prioritize_first">Prioritize first icon</string>
     <string name="folder_prioritize_first_summary">The first app large in the folder icon, the rest small</string>
+    <string name="folder_preview_in_order">Preview the first apps</string>
+    <string name="folder_preview_in_order_summary">The folder icon shows its first apps in order, not the open folder\'s top-left corner</string>
     <string name="label_customize">Customize labels</string>
     <string name="folder_icon_scale">Icon size</string>
 
@@ -1127,6 +1133,7 @@
     <string name="card_untitled">Card</string>
     <string name="card_widget_unavailable">Widget not available</string>
     <string name="search_cards">Search your cards</string>
+    <string name="search_settings">Search Supernova settings</string>
     <string name="settings_section_cards">Cards</string>
     <string name="cards_add">Add card</string>
     <string name="today">Today</string>
@@ -1280,23 +1287,21 @@
     <string name="a11y_taller">Make taller</string>
     <string name="a11y_shorter">Make shorter</string>
     <string name="a11y_no_room">No free spot there</string>
-
-    <!-- 4-way icon swipes, mark color & gesture overview -->
+    <!-- 4-way icon swipes and the gesture overview -->
     <string name="swipe_left_title">Swipe left</string>
     <string name="swipe_right_title">Swipe right</string>
-    <string name="set_swipe_left_action">Swipe left action</string>
-    <string name="set_swipe_right_action">Swipe right action</string>
-    <string name="swipe_inherited">%1$s (App default)</string>
-    <string name="icon_swipe_indicator_color">Swipe mark color</string>
+    <string name="set_swipe_left_action">Set swipe left action</string>
+    <string name="set_swipe_right_action">Set swipe right action</string>
+    <string name="swipe_inherited">%1$s (app default)</string>
     <string name="icon_swipes_overview">Icon &amp; folder swipes</string>
     <plurals name="icon_swipes_overview_count">
-        <item quantity="one">%1$d bound</item>
-        <item quantity="other">%1$d bound</item>
+        <item quantity="one">%d swipe set</item>
+        <item quantity="other">%d swipes set</item>
     </plurals>
     <string name="icon_swipes_overview_empty">No icon or folder swipes set</string>
     <string name="icon_swipes_clear_all">Clear all</string>
-    <string name="icon_swipes_clear_all_confirm">Remove all icon, folder, and app-default swipe actions?</string>
+    <string name="icon_swipes_clear_all_confirm">Remove all icon, folder and app-default swipe actions?</string>
     <string name="icon_swipes_app_default">App default</string>
-    <string name="icon_swipes_cleared">Cleared</string>
-    <string name="icon_swipes_tap_to_clear">Tap a row to clear it</string>
+    <string name="icon_swipes_cleared">Removed</string>
+    <string name="icon_swipes_tap_to_clear">Tap a row to remove it</string>
 </resources>

@@ -1,4 +1,6 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
+import javax.xml.parsers.DocumentBuilderFactory
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -134,13 +136,54 @@ android {
 
 }
 
-// Settings > About > What's new shows the release notes the store listing
-// carries, so they ship in the app as assets (<versionCode>.txt each).
+// Supernova holds no network permission (PRIVACY.md), and no dependency may
+// bring one in through the manifest merge either: each variant's merged
+// manifest is checked, and its build stops on one.
+abstract class NoNetworkCheck : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val android = "http://schemas.android.com/apk/res/android"
+        val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(manifest.get().asFile)
+        val asked = listOf("uses-permission", "uses-permission-sdk-23").flatMap { tag ->
+            val nodes = document.getElementsByTagName(tag)
+            (0 until nodes.length).map { (nodes.item(it) as org.w3c.dom.Element).getAttributeNS(android, "name") }
+        }
+        val network = asked.filter { it in NETWORK_PERMISSIONS }
+        if (network.isNotEmpty()) {
+            throw GradleException("The merged manifest asks for $network: Supernova works offline (PRIVACY.md)")
+        }
+        report.get().asFile.writeText("No network permission in ${manifest.get().asFile.name}\n")
+    }
+
+    private companion object {
+        val NETWORK_PERMISSIONS = setOf("android.permission.INTERNET")
+    }
+}
+
 androidComponents {
     onVariants { variant ->
+        // Settings > About > What's new shows the release notes the store
+        // listing carries, so they ship in the app as assets (<versionCode>.txt each).
         variant.sources.assets?.addStaticSourceDirectory(
             rootProject.file("fastlane/metadata/android/en-US/changelogs").path
         )
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val check = tasks.register<NoNetworkCheck>("check${name}NoNetwork") {
+            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            report.set(layout.buildDirectory.file("reports/no-network/${variant.name}.txt"))
+        }
+        tasks.matching {
+            it.name == "assemble$name" || it.name == "bundle$name" || it.name == "test${name}UnitTest"
+        }.configureEach { dependsOn(check) }
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(check) }
     }
 }
 

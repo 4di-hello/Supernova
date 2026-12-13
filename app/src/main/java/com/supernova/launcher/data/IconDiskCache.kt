@@ -26,10 +26,18 @@ import java.util.concurrent.Executors
 // what the icon was drawn from (the app's installed package, its edit). A
 // stamp that no longer matches is a miss, and the next render overwrites it.
 class IconDiskCache(context: Context) {
-    private val root = File(context.cacheDir, "icons")
+    private val root = File(context.cacheDir, "icon-cache")
     private val resources = context.resources
     private val writer = Executors.newSingleThreadExecutor { task ->
         Thread(task, "icon-disk").apply { isDaemon = true }
+    }
+
+    init {
+        // Before version 0.3.6 the cache lived in "icons" and held private
+        // space icons too, which are no longer kept: that folder goes once,
+        // and its icons are drawn again as they are needed.
+        val legacy = File(context.cacheDir, "icons")
+        writer.execute { runLogged("drop old cached icons") { if (legacy.exists()) legacy.deleteRecursively() } }
     }
 
     @Volatile

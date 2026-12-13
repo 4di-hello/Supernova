@@ -44,7 +44,10 @@ internal data class ForeignItem(
     // 0 is the phone's owner; a work profile carries its serial number.
     val userSerial: Long = 0L,
     // The icon the launcher kept for it, as an image file's bytes.
-    val icon: ByteArray? = null
+    val icon: ByteArray? = null,
+    // What a swipe up and a swipe down on it start, as the backup has them
+    // (ForeignSwipes).
+    val swipes: Pair<String?, String?>? = null
 )
 
 // What the backup says about sizes; null where it says nothing, which keeps

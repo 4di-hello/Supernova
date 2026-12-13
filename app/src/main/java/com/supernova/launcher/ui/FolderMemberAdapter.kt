@@ -179,10 +179,11 @@ class FolderMemberAdapter(
         private fun swipeMark(item: LauncherItem): Drawable? {
             val bound = com.supernova.launcher.gesture.IconSwipe.boundDirections(item, appOverrides())
             if (!bound.any || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
-            val color = labelPrefs?.iconSwipeIndicatorColor?.ifEmpty { null }
-                ?.let { LabelStyler.parseColor(it, binding.label.currentTextColor) }
-                ?: binding.label.currentTextColor
-            return SwipeIndicatorDrawable(binding.root.resources.displayMetrics.density, color, bound)
+            return SwipeIndicatorDrawable(
+                binding.root.resources.displayMetrics.density,
+                SwipeIndicatorDrawable.color(labelPrefs, binding.label.currentTextColor),
+                bound
+            )
         }
     }
 }

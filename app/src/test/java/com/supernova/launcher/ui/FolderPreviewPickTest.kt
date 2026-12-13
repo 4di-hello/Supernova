@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui
 
+import com.supernova.launcher.data.LauncherPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,6 +48,22 @@ class FolderPreviewPickTest {
         assertEquals(
             apps.take(4),
             FolderPreviewPick.shown(apps, 4, FolderPreviewStyle.GRID, prioritizeFirst = true, limit = 9)
+        )
+    }
+
+    @Test
+    fun theFirstAppsInOrderReplaceTheCornerWhenAskedFor() {
+        val inOrder = LauncherPrefs(folderPreviewStyle = FolderPreviewStyle.GRID, folderPreviewInOrder = true)
+        assertEquals(apps.take(9), FolderPreviewPick.shown(apps, 3, inOrder, limit = 9))
+        // Off, the prefs read as the style and the switch alone do.
+        assertEquals(
+            listOf("a", "b", "d", "e"),
+            FolderPreviewPick.shown(apps.take(9), 3, inOrder.copy(folderPreviewInOrder = false), limit = 9)
+        )
+        // A first app drawn large keeps its own four.
+        assertEquals(
+            apps.take(4),
+            FolderPreviewPick.shown(apps, 4, inOrder.copy(folderPrioritizeFirst = true), limit = 9)
         )
     }
 }

@@ -306,9 +306,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
             context, members.size, prefs.folderColumns, prefs.folderMode == FolderMode.IMMERSIVE,
             if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale
         )
-        return FolderPreviewPick.shown(
-            members, columns, prefs.folderPreviewStyle, prefs.folderPrioritizeFirst, PREVIEW_MEMBERS
-        )
+        return FolderPreviewPick.shown(members, columns, prefs, PREVIEW_MEMBERS)
     }
 
     fun customFolderIcon(

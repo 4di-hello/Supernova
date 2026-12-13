@@ -186,7 +186,7 @@ class AppCatalog(
 
     // A placed copy's icon edit, keyed by what draws it, or null for none.
     private fun ownIcon(itemEdit: AppOverride?): AppOverride? =
-        itemEdit?.takeIf { with(AppItemEdits) { it.hasIcon() } }?.let { with(AppItemEdits) { it.onlyIcon() } }
+        itemEdit?.takeIf { with(AppItemEdits) { it.hasIcon() } }?.copy(customLabel = null, hideLabel = false)
 
     // An app's icon if it is already rendered, else null: never renders, so
     // it is safe on the main thread. The drawer binds with this and renders
@@ -223,6 +223,7 @@ class AppCatalog(
             // A pre-warm may have rendered it while we waited for the lock.
             iconCache.get(cacheKey)?.let { return it }
             val job = RenderJob(app, own, user, cacheKey, dated, info)
+            job.kept = !app.privateSpace && !launcherApps.isPrivateUser(user)
             if (!large) return renderLocked(job)
             val normal = iconRenderer.resolutionScale
             iconRenderer.resolutionScale = largeResolution
@@ -244,6 +245,9 @@ class AppCatalog(
         val dated: Boolean,
         val info: LauncherActivityInfo?
     ) {
+        // Whether its icon may go to the disk cache: a private space app's
+        // never does, its icon and package path would sit outside the space.
+        var kept = true
         val appKey = "${app.userSerial}/${app.packageName}/${app.className}"
     }
 
@@ -264,9 +268,8 @@ class AppCatalog(
     // memory as a render's would be; null when there is none to use. Date
     // icons change by the day and never go there.
     private fun storedIcon(job: RenderJob, override: AppOverride?): Drawable? {
-        val skipDisk = job.dated || job.app.privateSpace || job.user == privateSpaceUser()
-        val stamp = if (skipDisk) null else diskStamp(job, override)
-        return stamp?.let { diskIcons.read(diskSignature(), job.cacheKey, it) }?.let { stored ->
+        val stamp = diskStamp(job, override)?.takeUnless { job.dated || !job.kept } ?: return null
+        return diskIcons.read(diskSignature(), job.cacheKey, stamp)?.let { stored ->
             if (job.own == null && LARGE_KEY !in job.cacheKey) {
                 dominantColorOf(IconRenderer.bitmapOf(stored))?.let { dominantColors[job.appKey] = it }
             }
@@ -275,7 +278,7 @@ class AppCatalog(
     }
 
     private fun storeIcon(job: RenderJob, override: AppOverride?, rendered: Drawable) {
-        if (job.dated || job.app.privateSpace || job.user == privateSpaceUser()) return
+        if (job.dated || !job.kept) return
         diskStamp(job, override)?.let { diskIcons.write(diskSignature(), job.cacheKey, it, rendered) }
     }
 
@@ -468,12 +471,6 @@ class AppCatalog(
         iconCache.evictAll()
         listedShortcuts.clear()
         dominantColors.clear()
-    }
-
-    // Purges every cached trace of a locked profile (e.g. Private Space) from memory.
-    fun evictProfile(userSerial: Long) = synchronized(renderLock) {
-        activityInfoByKey = purgeProfileMemory("$userSerial/", iconCache, dominantColors, activityInfoByKey)
-        listedShortcuts.clear()
     }
 
     fun applyIconShape(shape: IconShape, custom: CustomShapeSpec? = null) = synchronized(renderLock) {
@@ -923,9 +920,23 @@ class AppCatalog(
     // so a render already under way can't put the old icon back; so off the
     // main thread, as the lock can be held through an icon pack read.
     fun invalidatePackages(packageNames: List<String>) = synchronized(renderLock) {
-        activityInfoByKey = purgePackagesMemory(
-            packageNames, overrides, dynamicIcons::forget, iconCache, dominantColors, activityInfoByKey
-        )
+        packageNames.forEach { packageName ->
+            val marker = "/$packageName/"
+            activityInfoByKey = activityInfoByKey.filterKeys { !it.contains(marker) }
+            dynamicIcons.forget(packageName)
+            iconCache.snapshot().keys.filter { it.contains(marker) }.forEach(iconCache::remove)
+            dominantColors.keys.filter { it.contains(marker) }.forEach(dominantColors::remove)
+            // An app wearing this app's icon (picked in Edit) draws it afresh too.
+            overrides.filterValues { override ->
+                AppIconSource.isAppIcon(override.iconPackPackage) &&
+                    override.iconDrawableName?.let(AppIconSource::appOf)?.packageName == packageName
+            }.keys.forEach { key ->
+                iconCache.remove(key)
+                dominantColors.remove(key)
+            }
+            // So may a placed copy with an icon of its own: few, so all of them.
+            iconCache.snapshot().keys.filter { '#' in it }.forEach(iconCache::remove)
+        }
     }
 
     // The icon pack in use was updated: it is read again, and every icon
@@ -951,45 +962,4 @@ class AppCatalog(
         // The size charged for a cached icon that reports none of its own.
         private const val FALLBACK_ICON_PX = 192
     }
-}
-
-private fun purgeProfileMemory(
-    prefix: String,
-    iconCache: LruCache<String, Drawable>,
-    dominantColors: java.util.concurrent.ConcurrentHashMap<String, Int>,
-    activityInfoByKey: Map<String, LauncherActivityInfo>
-): Map<String, LauncherActivityInfo> {
-    iconCache.snapshot().keys.filter { it.startsWith(prefix) }.forEach(iconCache::remove)
-    dominantColors.keys.filter { it.startsWith(prefix) }.forEach(dominantColors::remove)
-    return activityInfoByKey.filterKeys { !it.startsWith(prefix) }
-}
-
-@Suppress("LongParameterList")
-private fun purgePackagesMemory(
-    packageNames: List<String>,
-    overrides: Map<String, AppOverride>,
-    forgetDynamic: (String) -> Unit,
-    iconCache: LruCache<String, Drawable>,
-    dominantColors: java.util.concurrent.ConcurrentHashMap<String, Int>,
-    activityInfoByKey: Map<String, LauncherActivityInfo>
-): Map<String, LauncherActivityInfo> {
-    var info = activityInfoByKey
-    packageNames.forEach { packageName ->
-        val marker = "/$packageName/"
-        info = info.filterKeys { !it.contains(marker) }
-        forgetDynamic(packageName)
-        iconCache.snapshot().keys.filter { it.contains(marker) }.forEach(iconCache::remove)
-        dominantColors.keys.filter { it.contains(marker) }.forEach(dominantColors::remove)
-        // An app wearing this app's icon (picked in Edit) draws it afresh too.
-        overrides.filterValues { override ->
-            AppIconSource.isAppIcon(override.iconPackPackage) &&
-                override.iconDrawableName?.let(AppIconSource::appOf)?.packageName == packageName
-        }.keys.forEach { key ->
-            iconCache.remove(key)
-            dominantColors.remove(key)
-        }
-        // So may a placed copy with an icon of its own: few, so all of them.
-        iconCache.snapshot().keys.filter { '#' in it }.forEach(iconCache::remove)
-    }
-    return info
 }

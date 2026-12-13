@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.gesture.BoundDirections
 
 // Directional marks around an icon that has 4-way swipe actions bound to it,
@@ -73,6 +74,10 @@ class SwipeIndicatorDrawable(
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
     companion object {
+        // The color picked for the mark, or the label's where none is.
+        fun color(prefs: LauncherPrefs?, labelColor: Int): Int =
+            LabelStyler.parseColor(prefs?.iconSwipeIndicatorColor.orEmpty(), labelColor)
+
         private const val SHADOW_ALPHA = 90
         private const val THICKNESS_DP = 2f
         private const val INSET_DP = 1f

@@ -38,6 +38,7 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.data.LauncherRepository.BackupOrigin
 import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefSpec
@@ -49,7 +50,9 @@ import com.supernova.launcher.data.imports.LayoutConverter
 import com.supernova.launcher.data.imports.PickedBackup
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureBinding
+import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.SwipeDirection
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.runLogged
@@ -483,9 +486,8 @@ class LauncherViewModel(
         // icon. The first-frame icons are cache hits here.
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
-        val space = catalog.privateSpace()
-        if (space?.locked == true) catalog.evictProfile(space.userSerial)
-        privateSpaceFlow.value = space
+        privateSpaceFlow.value = catalog.privateSpace()
+        forgetPrivateLaunchesOnce(privateSpaceFlow.value)
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
@@ -605,9 +607,8 @@ class LauncherViewModel(
         iconsStale = false
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
-        val space = catalog.privateSpace()
-        if (space?.locked == true) catalog.evictProfile(space.userSerial)
-        privateSpaceFlow.value = space
+        privateSpaceFlow.value = catalog.privateSpace()
+        forgetPrivateLaunchesOnce(privateSpaceFlow.value)
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
@@ -1165,6 +1166,20 @@ class LauncherViewModel(
     fun setGestureBinding(gesture: Gesture, binding: GestureBinding) {
         viewModelScope.launch {
             preferences.setGestureBinding(gesture.name, GestureDefaults.encode(gesture, binding))
+            if (binding.action == GestureAction.LAUNCH_SHORTCUT) pinShortcutTarget(binding.payload, 0L)
+        }
+    }
+
+    fun setHomeButtonBinding(binding: GestureBinding) {
+        set(Pref.homeButtonAction, GestureDefaults.encodeBinding(binding))
+        if (binding.action == GestureAction.LAUNCH_SHORTCUT) pinShortcutTarget(binding.payload, 0L)
+    }
+
+    // A shortcut picked for a gesture or an icon swipe, pinned to this
+    // launcher so it still opens once its app drops it from its list.
+    private fun pinShortcutTarget(raw: String?, fallbackSerial: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            com.supernova.launcher.data.ShortcutPins.pinTarget(getApplication(), raw, fallbackSerial)
         }
     }
 
@@ -1365,10 +1380,23 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
+    // Launch counts and times feed Recently used and the search ranking. A
+    // private space app's are never written down: the store sits outside the
+    // space, readable while it is locked.
     fun noteLaunch(app: LaunchableApp) {
         if (app.privateSpace || isPrivateSerial(app.userSerial)) return
         persist { preferences.recordLaunch(hiddenKey(app)) }
     }
+
+    // Once a private space is seen: any launches of it an earlier version
+    // wrote down are dropped.
+    private fun forgetPrivateLaunchesOnce(space: PrivateSpace?) {
+        if (space == null || privateLaunchesForgotten) return
+        privateLaunchesForgotten = true
+        persist { preferences.forgetLaunches(space.userSerial) }
+    }
+
+    private var privateLaunchesForgotten = false
 
     fun personalApps(): List<LaunchableApp> = visibleApps().filterNot { it.work }
 
@@ -1701,28 +1729,21 @@ class LauncherViewModel(
         withContext(Dispatchers.Default) { catalog.availableIconPacks() }
 
     fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) =
-        persist { repository.setSwipeAction(itemId, component, label, down) }
+        setSwipeAction(itemId, if (down) SwipeDirection.DOWN else SwipeDirection.UP, component, label)
 
-    fun setSwipeAction(
-        itemId: String,
-        direction: com.supernova.launcher.gesture.SwipeDirection,
-        component: String?,
-        label: String?
-    ) = persist { repository.setSwipeAction(itemId, direction, component, label) }
+    fun setSwipeAction(itemId: String, direction: SwipeDirection, component: String?, label: String?) {
+        persist { repository.setSwipeAction(itemId, direction, component, label) }
+        val serial = state.value.model.items.firstOrNull { it.id == itemId }?.userSerial ?: 0L
+        pinShortcutTarget(component, serial)
+    }
 
-    fun setAppDefaultSwipe(
-        app: LaunchableApp,
-        direction: com.supernova.launcher.gesture.SwipeDirection,
-        component: String?,
-        label: String?
-    ) = setAppDefaultSwipe(hiddenKey(app), direction, component, label)
+    fun setAppDefaultSwipe(app: LaunchableApp, direction: SwipeDirection, component: String?, label: String?) =
+        setAppDefaultSwipe(hiddenKey(app), direction, component, label)
 
-    fun setAppDefaultSwipe(
-        appKey: String,
-        direction: com.supernova.launcher.gesture.SwipeDirection,
-        component: String?,
-        label: String?
-    ) = persist { repository.setAppDefaultSwipe(appKey, direction, component, label) }
+    fun setAppDefaultSwipe(appKey: String, direction: SwipeDirection, component: String?, label: String?) {
+        persist { repository.setAppDefaultSwipe(appKey, direction, component, label) }
+        pinShortcutTarget(component, appKey.substringBefore('/').toLongOrNull() ?: 0L)
+    }
 
     fun clearAllIconSwipes() = persist { repository.clearAllIconSwipes() }
 
@@ -1829,15 +1850,17 @@ class LauncherViewModel(
         }
     }
 
-    // Once per session, with the real layout loaded: the home screen's app
-    // shortcuts pinned again where a pin went missing - a layout restored
-    // before this launcher held the home role couldn't pin them then.
+    // Once per session, with the real layout loaded: the app shortcuts the
+    // home screen, its swipes and its gestures open pinned again where a pin
+    // went missing - a layout restored before this launcher held the home
+    // role couldn't pin them then.
     fun repinShortcutsOnce() {
         if (shortcutsRepinned) return
         shortcutsRepinned = true
-        val items = state.value.model.items
+        val model = state.value.model
+        val prefs = state.value.prefs
         viewModelScope.launch(Dispatchers.IO) {
-            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), items)
+            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), model.items, prefs, model.appOverrides)
         }
     }
 
@@ -1859,7 +1882,8 @@ class LauncherViewModel(
     private suspend fun importPickedNow(picked: PickedBackup, preview: Boolean): LauncherRepository.ImportResult =
         when (picked) {
             is PickedBackup.Own -> repository.importBackup(
-                picked.json, ::isInstalled, widgetBoundCheck(), preview = preview
+                picked.json, ::isInstalled, widgetBoundCheck(), preview = preview,
+                origin = if (picked.trusted) BackupOrigin.AUTOMATIC else BackupOrigin.FILE
             )
             is PickedBackup.Other -> repository.importLayout(
                 com.supernova.launcher.data.imports.PhonePalette.applied(getApplication(), picked.layout),
@@ -1867,9 +1891,8 @@ class LauncherViewModel(
                 LayoutConverter.Phone(
                     activityFor = catalog::launchActivity,
                     encodeIcon = { bytes ->
-                        com.supernova.launcher.security.SafeBitmapDecode.decodeBytes(
-                            bytes, com.supernova.launcher.data.GalleryIconCodec.ICON_SIZE
-                        )?.let(com.supernova.launcher.data.GalleryIconCodec::encode)
+                        com.supernova.launcher.data.OutsidePictures.decode(bytes)
+                            ?.let(com.supernova.launcher.data.GalleryIconCodec::encode)
                     },
                     widgetName = ::widgetName,
                     installed = ::isInstalled,

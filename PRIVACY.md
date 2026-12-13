@@ -43,12 +43,19 @@ Only when you do it yourself:
   and that browser's privacy policies apply.
 - **Sharing.** Export backup and Share crash log hand a file to the app you
   choose. The crash log holds the error, the app version and the device
-  model, and is sent only if you share it.
+  model, and is sent only if you share it. If you ran Test notification
+  badge, it also holds how many notifications each app had, with every app
+  but Supernova named only by a code made with a random value that never
+  leaves your phone, so it can't be turned back into the app's name; only
+  profiles known not to be the private space are counted. A shared file is
+  deleted from Supernova's storage once it is an hour old, the next time
+  the home screen or Settings opens.
 - **Report an issue** opens a new GitHub issue in your browser with the app
   version, Android version and device model filled in. You can edit or
   remove these before posting.
 - **Android backup.** If Android's own backup is on, it may back up your
-  Supernova layout and settings or copy them to a new phone. Search history,
+  Supernova layout and settings or copy them to a new phone. It goes to the
+  cloud only end-to-end encrypted with your screen lock. Search history,
   app usage, automatic snapshots and crash logs stay in local app storage.
 
 ## Children

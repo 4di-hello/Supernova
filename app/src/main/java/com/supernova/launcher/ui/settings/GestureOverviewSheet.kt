@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.data.ContainerType
+import com.supernova.launcher.data.LabelOrder
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherModel
 import com.supernova.launcher.gesture.IconSwipe
@@ -36,30 +37,37 @@ object GestureOverviewSheet {
         val appKey: String? = null
     )
 
-    // Pure-Kotlin builder so entry collection and counts can be unit-tested on JVM.
-    fun entries(
-        model: LauncherModel,
-        apps: List<LaunchableApp>,
-        appDefaultTag: String = "App default"
-    ): List<Entry> {
+    // The words around an entry, which the caller resolves from resources so
+    // the builder stays pure Kotlin and testable on the JVM.
+    class Words(
+        val dock: String,
+        val folder: String,
+        val page: (Int) -> String,
+        val appDefault: String,
+        // A swipe stored without its label (older layouts).
+        val unnamed: String
+    )
+
+    // By name, then direction.
+    fun entries(model: LauncherModel, apps: List<LaunchableApp>, words: Words): List<Entry> {
         val appsByKey = apps.associateBy { "${it.userSerial}/${it.packageName}/${it.className}" }
         val out = ArrayList<Entry>()
-        collectItemEntries(model, out)
-        collectAppDefaultEntries(model, appsByKey, appDefaultTag, out)
-        return out
+        collectItemEntries(model, words, out)
+        collectAppDefaultEntries(model, appsByKey, words, out)
+        return out.sortedWith(LabelOrder.by { it.title })
     }
 
-    private fun collectItemEntries(model: LauncherModel, out: MutableList<Entry>) {
+    private fun collectItemEntries(model: LauncherModel, words: Words, out: MutableList<Entry>) {
         model.items.forEach { item ->
             val containerTag = when (item.container) {
-                ContainerType.DOCK -> "Dock"
-                ContainerType.FOLDER -> "Folder"
-                ContainerType.WORKSPACE -> "Page ${item.page + 1}"
+                ContainerType.DOCK -> words.dock
+                ContainerType.FOLDER -> words.folder
+                ContainerType.WORKSPACE -> words.page(item.page + 1)
             }
             SwipeDirection.entries.forEach { direction ->
                 val bound = IconSwipe.ownSwipe(item, direction) ?: return@forEach
                 val name = item.label.ifBlank { item.packageName ?: item.id }
-                val actionLabel = bound.label?.ifBlank { null } ?: bound.action
+                val actionLabel = bound.label?.ifBlank { null } ?: words.unnamed
                 out += Entry(
                     title = "$name · ${arrow(direction)} $actionLabel",
                     subtitle = containerTag,
@@ -73,17 +81,17 @@ object GestureOverviewSheet {
     private fun collectAppDefaultEntries(
         model: LauncherModel,
         appsByKey: Map<String, LaunchableApp>,
-        appDefaultTag: String,
+        words: Words,
         out: MutableList<Entry>
     ) {
         model.appOverrides.forEach { (key, override) ->
             SwipeDirection.entries.forEach { direction ->
                 val bound = IconSwipe.appDefaultSwipe(override, direction) ?: return@forEach
                 val appLabel = override.customLabel ?: appsByKey[key]?.label ?: key
-                val actionLabel = bound.label?.ifBlank { null } ?: bound.action
+                val actionLabel = bound.label?.ifBlank { null } ?: words.unnamed
                 out += Entry(
                     title = "$appLabel · ${arrow(direction)} $actionLabel",
-                    subtitle = appDefaultTag,
+                    subtitle = words.appDefault,
                     direction = direction,
                     appKey = key
                 )
@@ -119,11 +127,14 @@ object GestureOverviewSheet {
             setText(R.string.icon_swipes_overview)
         })
         val hint = makeHint(context).also(root::addView)
-        val currentEntries = entries(
-            viewModel.state.value.model,
-            viewModel.state.value.apps,
-            context.getString(R.string.icon_swipes_app_default)
-        ).toMutableList()
+        val words = Words(
+            dock = context.getString(R.string.settings_section_dock),
+            folder = context.getString(R.string.folder),
+            page = { context.getString(R.string.page_number, it) },
+            appDefault = context.getString(R.string.icon_swipes_app_default),
+            unnamed = context.getString(R.string.icon_swipe_unnamed)
+        )
+        val currentEntries = entries(viewModel.state.value.model, viewModel.state.value.apps, words).toMutableList()
         val emptyView = makeEmptyView(context)
         val clearAllBtn = Button(context, null, 0, R.style.Widget_Supernova_Button_Text).apply {
             setText(R.string.icon_swipes_clear_all)
