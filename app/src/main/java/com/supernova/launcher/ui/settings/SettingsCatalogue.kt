@@ -64,6 +64,7 @@ object SettingsCatalogue {
     // Dialogs and system flows live in SettingsActivity; the catalogue only
     // needs to trigger them. Every hook defaults to a no-op so the settings
     // search index can instantiate the catalogue purely for its titles.
+    @Suppress("LongParameterList")
     class Actions(
         // Every plain single-choice setting: the catalogue builds the Choice
         // (its values, labels and setter) and the activity only shows it.
@@ -83,6 +84,7 @@ object SettingsCatalogue {
         val showLicense: () -> Unit = {},
         val showWhatsNew: () -> Unit = {},
         val editGesture: (Gesture) -> Unit = {},
+        val openGestureOverview: () -> Unit = {},
         val editHomeButton: () -> Unit = {},
         val pickLockMethod: () -> Unit = {},
         val editHiddenApps: () -> Unit = {},
@@ -1672,6 +1674,9 @@ object SettingsCatalogue {
                     get = { it.iconSwipeIndicator },
                     set = { viewModel.set(Pref.iconSwipeIndicator, it) }
                 ),
+                rows.color(R.string.icon_swipe_indicator_color, { it.iconSwipeIndicatorColor }) {
+                    viewModel.set(Pref.iconSwipeIndicatorColor, it)
+                }.hiddenWhen { needsOn(R.string.icon_swipe_indicator, !it.iconSwipeIndicator) }.nested(),
                 SettingItem.Toggle(
                     R.string.themed_icons,
                     get = { it.themedIcons },
@@ -1959,6 +1964,18 @@ object SettingsCatalogue {
                 rows.gestureRow(Gesture.TWO_FINGER_SWIPE_DOWN),
                 rows.gestureRow(Gesture.TWO_FINGER_ROTATE_CW),
                 rows.gestureRow(Gesture.TWO_FINGER_ROTATE_CCW),
+                SettingItem.Row(
+                    R.string.icon_swipes_overview,
+                    subtitle = { _ ->
+                        val total = GestureOverviewSheet.count(viewModel.state.value.model)
+                        if (total == 0) {
+                            context.getString(R.string.icon_swipes_overview_empty)
+                        } else {
+                            context.resources.getQuantityString(R.plurals.icon_swipes_overview_count, total, total)
+                        }
+                    },
+                    onClick = actions.openGestureOverview
+                ),
                 // The Home button pressed while home shows.
                 SettingItem.Header(R.string.group_home_button),
                 // Supersedes the legacy homeSearch toggle; the pref remains

@@ -18,6 +18,8 @@ object AppItemEdits {
         iconShape = null, iconVariant = null
     )
 
+    fun AppOverride.onlyIcon(): AppOverride = AppOverride().iconOf(this)
+
     private fun AppOverride.iconOf(source: AppOverride?): AppOverride = copy(
         iconPackPackage = source?.iconPackPackage, iconDrawableName = source?.iconDrawableName,
         iconBase64 = source?.iconBase64, iconShape = source?.iconShape, iconVariant = source?.iconVariant

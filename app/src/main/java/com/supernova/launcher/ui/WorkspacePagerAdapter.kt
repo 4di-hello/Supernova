@@ -358,7 +358,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                     "${it.workspaceX},${it.workspaceY},${it.label},${it.hideLabel}," +
                     // An app that switched its launcher activity draws another icon (#433).
                     "${it.packageName}/${it.className}," +
-                    "${it.swipeAction},${it.swipeActionDown},${it.swipeToOpen},${it.widgetPadding}," +
+                    "${com.supernova.launcher.gesture.IconSwipe.signature(it, state.model.appOverrides)}," +
+                    "${it.widgetPadding}," +
                     // A restored widget's new id swaps its placeholder for the real view.
                     "${it.appWidgetId}" +
                     // Pausing an app greys its icon.
@@ -379,7 +380,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             "${prefs.showLabels}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV}|" +
             "${prefs.widgetPadding},${prefs.widgetCornerRadius}|" +
             "${prefs.labelSize},${prefs.labelColor},${prefs.labelShadow},${prefs.labelFont},${prefs.labelSingleLine}|" +
-            "${prefs.iconSwipeIndicator}|" +
+            "${prefs.iconSwipeIndicator},${prefs.iconSwipeIndicatorColor}|" +
             // A rotation changes the padding and the cell arithmetic below,
             // and nothing in the prefs announces it.
             "${host.landscape()}|" +

@@ -1700,7 +1700,31 @@ class LauncherViewModel(
     suspend fun availableIconPacks(): List<IconPack> =
         withContext(Dispatchers.Default) { catalog.availableIconPacks() }
 
-    fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) = persist { repository.setSwipeAction(itemId, component, label, down) }
+    fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) =
+        persist { repository.setSwipeAction(itemId, component, label, down) }
+
+    fun setSwipeAction(
+        itemId: String,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
+        component: String?,
+        label: String?
+    ) = persist { repository.setSwipeAction(itemId, direction, component, label) }
+
+    fun setAppDefaultSwipe(
+        app: LaunchableApp,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
+        component: String?,
+        label: String?
+    ) = setAppDefaultSwipe(hiddenKey(app), direction, component, label)
+
+    fun setAppDefaultSwipe(
+        appKey: String,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
+        component: String?,
+        label: String?
+    ) = persist { repository.setAppDefaultSwipe(appKey, direction, component, label) }
+
+    fun clearAllIconSwipes() = persist { repository.clearAllIconSwipes() }
 
     fun addPage() = persist { repository.addPage() }
 

@@ -33,6 +33,9 @@ class DockPageDrag(private val slide: DockSlide, private val host: Host) {
 
         // The drag landed on `page`: Remember position keeps it.
         fun landed(page: Int)
+
+        // False when a touched dock icon claims a horizontal swipe in dx's direction.
+        fun allowsHorizontal(dx: Float): Boolean = true
     }
 
     // Whether this drag has the stream: from the move that started it to the
@@ -78,7 +81,7 @@ class DockPageDrag(private val slide: DockSlide, private val host: Host) {
             if (abs(dy) > slop && abs(dy) >= abs(dx)) {
                 reset()
             } else if (abs(dx) > slop && abs(dx) >= abs(dy)) {
-                start(ev.getX(index), dx)
+                if (host.allowsHorizontal(dx)) start(ev.getX(index), dx) else reset()
             }
         }
         return owns

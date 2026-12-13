@@ -186,7 +186,7 @@ class AppCatalog(
 
     // A placed copy's icon edit, keyed by what draws it, or null for none.
     private fun ownIcon(itemEdit: AppOverride?): AppOverride? =
-        itemEdit?.takeIf { with(AppItemEdits) { it.hasIcon() } }?.copy(customLabel = null, hideLabel = false)
+        itemEdit?.takeIf { with(AppItemEdits) { it.hasIcon() } }?.let { with(AppItemEdits) { it.onlyIcon() } }
 
     // An app's icon if it is already rendered, else null: never renders, so
     // it is safe on the main thread. The drawer binds with this and renders

@@ -388,6 +388,34 @@
                     style="@style/SheetRowValue" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/swipeLeftRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/swipe_left_title" />
+
+                <TextView
+                    android:id="@+id/swipeLeftValue"
+                    style="@style/SheetRowValue" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/swipeRightRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/swipe_right_title" />
+
+                <TextView
+                    android:id="@+id/swipeRightValue"
+                    style="@style/SheetRowValue" />
+            </LinearLayout>
+
             <!-- The drawer tabs and folders the app is in; only for an app
                  edited from the drawer, with groups to pick from. -->
             <LinearLayout

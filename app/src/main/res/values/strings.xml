@@ -1280,4 +1280,23 @@
     <string name="a11y_taller">Make taller</string>
     <string name="a11y_shorter">Make shorter</string>
     <string name="a11y_no_room">No free spot there</string>
+
+    <!-- 4-way icon swipes, mark color & gesture overview -->
+    <string name="swipe_left_title">Swipe left</string>
+    <string name="swipe_right_title">Swipe right</string>
+    <string name="set_swipe_left_action">Swipe left action</string>
+    <string name="set_swipe_right_action">Swipe right action</string>
+    <string name="swipe_inherited">%1$s (App default)</string>
+    <string name="icon_swipe_indicator_color">Swipe mark color</string>
+    <string name="icon_swipes_overview">Icon &amp; folder swipes</string>
+    <plurals name="icon_swipes_overview_count">
+        <item quantity="one">%1$d bound</item>
+        <item quantity="other">%1$d bound</item>
+    </plurals>
+    <string name="icon_swipes_overview_empty">No icon or folder swipes set</string>
+    <string name="icon_swipes_clear_all">Clear all</string>
+    <string name="icon_swipes_clear_all_confirm">Remove all icon, folder, and app-default swipe actions?</string>
+    <string name="icon_swipes_app_default">App default</string>
+    <string name="icon_swipes_cleared">Cleared</string>
+    <string name="icon_swipes_tap_to_clear">Tap a row to clear it</string>
 </resources>

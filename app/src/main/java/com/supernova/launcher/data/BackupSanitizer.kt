@@ -35,7 +35,7 @@ object BackupSanitizer {
             .mapNotNull { sanitizeItem(it, pageCount, ownPackage) }
         val overrides = model.appOverrides.entries
             .take(MAX_APP_OVERRIDES)
-            .associate { (key, value) -> key.take(MAX_LABEL_LENGTH) to sanitizeOverride(value) }
+            .associate { (key, value) -> key.take(MAX_LABEL_LENGTH) to sanitizeOverride(value, ownPackage) }
         val cards = model.feedCards
             .take(MAX_FEED_CARDS)
             .map { sanitizeCard(it, ownPackage) }
@@ -104,9 +104,13 @@ object BackupSanitizer {
             swipeLabel = item.swipeLabel?.take(MAX_LABEL_LENGTH),
             swipeActionDown = sanitizeSwipeTarget(item.swipeActionDown, ownPackage),
             swipeLabelDown = item.swipeLabelDown?.take(MAX_LABEL_LENGTH),
+            swipeActionLeft = sanitizeSwipeTarget(item.swipeActionLeft, ownPackage),
+            swipeLabelLeft = item.swipeLabelLeft?.take(MAX_LABEL_LENGTH),
+            swipeActionRight = sanitizeSwipeTarget(item.swipeActionRight, ownPackage),
+            swipeLabelRight = item.swipeLabelRight?.take(MAX_LABEL_LENGTH),
             iconBase64 = boundBase64(item.iconBase64),
-            shortcutEdit = item.shortcutEdit?.let(::sanitizeOverride),
-            appEdit = item.appEdit?.let(::sanitizeOverride)
+            shortcutEdit = item.shortcutEdit?.let { sanitizeOverride(it, ownPackage) },
+            appEdit = item.appEdit?.let { sanitizeOverride(it, ownPackage) }
         )
     }
 
@@ -119,9 +123,17 @@ object BackupSanitizer {
         }
     }
 
-    private fun sanitizeOverride(override: AppOverride): AppOverride = override.copy(
+    private fun sanitizeOverride(override: AppOverride, ownPackage: String): AppOverride = override.copy(
         customLabel = override.customLabel?.take(MAX_LABEL_LENGTH),
-        iconBase64 = boundBase64(override.iconBase64)
+        iconBase64 = boundBase64(override.iconBase64),
+        swipeUp = sanitizeSwipeTarget(override.swipeUp, ownPackage),
+        swipeUpLabel = override.swipeUpLabel?.take(MAX_LABEL_LENGTH),
+        swipeDown = sanitizeSwipeTarget(override.swipeDown, ownPackage),
+        swipeDownLabel = override.swipeDownLabel?.take(MAX_LABEL_LENGTH),
+        swipeLeft = sanitizeSwipeTarget(override.swipeLeft, ownPackage),
+        swipeLeftLabel = override.swipeLeftLabel?.take(MAX_LABEL_LENGTH),
+        swipeRight = sanitizeSwipeTarget(override.swipeRight, ownPackage),
+        swipeRightLabel = override.swipeRightLabel?.take(MAX_LABEL_LENGTH)
     )
 
     private fun sanitizeCard(card: FeedCard, ownPackage: String): FeedCard = card.copy(

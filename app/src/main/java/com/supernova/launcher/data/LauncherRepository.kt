@@ -628,17 +628,70 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    suspend fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) {
+    suspend fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) =
+        setSwipeAction(
+            itemId,
+            if (down) com.supernova.launcher.gesture.SwipeDirection.DOWN
+            else com.supernova.launcher.gesture.SwipeDirection.UP,
+            component,
+            label
+        )
+
+    suspend fun setSwipeAction(
+        itemId: String,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
+        component: String?,
+        label: String?
+    ) {
         mutate { current ->
             current.copy(
                 items = current.items.map {
-                    when {
-                        it.id != itemId -> it
-                        down -> it.copy(swipeActionDown = component, swipeLabelDown = label)
-                        else -> it.copy(swipeAction = component, swipeLabel = label)
+                    if (it.id == itemId) {
+                        com.supernova.launcher.gesture.IconSwipe.withItemSwipe(it, direction, component, label)
+                    } else {
+                        it
                     }
                 }
             )
+        }
+    }
+
+    suspend fun setAppDefaultSwipe(
+        appKey: String,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
+        component: String?,
+        label: String?
+    ) {
+        mutate { current ->
+            val existing = current.appOverrides[appKey] ?: AppOverride()
+            val updated = com.supernova.launcher.gesture.IconSwipe.withAppDefaultSwipe(
+                existing, direction, component, label
+            )
+            val overrides = current.appOverrides.toMutableMap()
+            if (updated.isEmpty()) overrides.remove(appKey) else overrides[appKey] = updated
+            current.copy(appOverrides = overrides)
+        }
+    }
+
+    suspend fun clearAllIconSwipes() {
+        mutate { current ->
+            val items = current.items.map {
+                it.copy(
+                    swipeAction = null, swipeLabel = null,
+                    swipeActionDown = null, swipeLabelDown = null,
+                    swipeActionLeft = null, swipeLabelLeft = null,
+                    swipeActionRight = null, swipeLabelRight = null
+                )
+            }
+            val overrides = current.appOverrides.mapValues { (_, ov) ->
+                ov.copy(
+                    swipeUp = null, swipeUpLabel = null,
+                    swipeDown = null, swipeDownLabel = null,
+                    swipeLeft = null, swipeLeftLabel = null,
+                    swipeRight = null, swipeRightLabel = null
+                )
+            }.filterValues { !it.isEmpty() }
+            current.copy(items = items, appOverrides = overrides)
         }
     }
 
@@ -1122,7 +1175,13 @@ class LauncherRepository(private val context: Context) {
                 prefs.remove(StoreKeys.retiredFolderSortAz)
             }
         }
-        ShortcutPins.repin(context, model.items)
+        ShortcutPins.repin(
+            context,
+            model.items,
+            model.appOverrides,
+            restoredPrefs.gestureBindings,
+            restoredPrefs.homeButtonAction
+        )
     }
 
     // The fresh-install layout (see DefaultLayoutBuilder), written only into a

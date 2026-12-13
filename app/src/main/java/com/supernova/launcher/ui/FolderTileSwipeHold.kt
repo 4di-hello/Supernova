@@ -5,14 +5,17 @@ import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.abs
 
-// An app with swipes in an open folder (#243). The folder's grid takes any
-// move past the touch slop as a scroll - its layouts always report one, even
-// when every app fits - and cancelled the tile before the lift, so no swipe
-// ever ran. The tile holds the gesture from the press until the finger has
-// gone one way: a flick the tile binds stays the tile's, anything else goes
-// back to the grid, which then scrolls or pages from where the finger went
-// down.
-class FolderTileSwipeHold(view: View, private val claimsUp: Boolean, private val claimsDown: Boolean) {
+// Holds parent scrolling/paging off an icon with bound swipes until the finger
+// moves past touchSlop: a move in a claimed direction stays on the icon so its
+// swipe fires instead of being cancelled by a folder grid or ViewPager2; an
+// unbound direction immediately releases back to the parent.
+class FolderTileSwipeHold(
+    view: View,
+    private val claimsUp: Boolean,
+    private val claimsDown: Boolean,
+    private val claimsLeft: Boolean = false,
+    private val claimsRight: Boolean = false
+) {
     private val slop = ViewConfiguration.get(view.context).scaledTouchSlop
     private var startX = 0f
     private var startY = 0f
@@ -38,12 +41,25 @@ class FolderTileSwipeHold(view: View, private val claimsUp: Boolean, private val
         val dy = rawY - startY
         if (abs(dx) <= slop && abs(dy) <= slop) return
         settled = true
-        if (!keeps(dx, dy, claimsUp, claimsDown)) v.parent?.requestDisallowInterceptTouchEvent(false)
+        if (!keeps(dx, dy, claimsUp, claimsDown, claimsLeft, claimsRight)) {
+            v.parent?.requestDisallowInterceptTouchEvent(false)
+        }
     }
 
     companion object {
-        // dx, dy: the finger's travel in screen pixels, down positive.
-        fun keeps(dx: Float, dy: Float, claimsUp: Boolean, claimsDown: Boolean): Boolean =
-            (claimsUp && -dy > abs(dx)) || (claimsDown && dy > abs(dx))
+        // dx, dy: finger travel in screen pixels (right positive, down positive).
+        @Suppress("LongParameterList")
+        fun keeps(
+            dx: Float,
+            dy: Float,
+            claimsUp: Boolean,
+            claimsDown: Boolean,
+            claimsLeft: Boolean = false,
+            claimsRight: Boolean = false
+        ): Boolean {
+            val vertical = (claimsUp && -dy > abs(dx)) || (claimsDown && dy > abs(dx))
+            val horizontal = (claimsLeft && -dx > abs(dy)) || (claimsRight && dx > abs(dy))
+            return vertical || horizontal
+        }
     }
 }

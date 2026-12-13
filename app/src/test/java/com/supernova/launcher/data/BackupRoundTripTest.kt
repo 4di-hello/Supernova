@@ -51,6 +51,7 @@ class BackupRoundTripTest {
         iconShadow = true,
         iconGlass = IconGlass.SMOKED,
         iconSwipeIndicator = false,
+        iconSwipeIndicatorColor = "#FFFF9800",
         themedIcons = true,
         themedIconsAutogen = false,
         lockMethod = LockMethod.DEVICE_ADMIN,

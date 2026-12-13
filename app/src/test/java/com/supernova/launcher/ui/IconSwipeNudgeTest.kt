@@ -13,4 +13,18 @@ class IconSwipeNudgeTest {
     fun swipeDownNudgesTheIconDown() {
         assertEquals(21f, IconSwipeNudge.offsetPx(density = 2.625f, up = false), 0.001f)
     }
+
+    @Test
+    fun swipeLeftAndRightNudgeHorizontally() {
+        assertEquals(
+            -21f,
+            IconSwipeNudge.offsetPx(density = 2.625f, direction = com.supernova.launcher.gesture.SwipeDirection.LEFT),
+            0.001f
+        )
+        assertEquals(
+            21f,
+            IconSwipeNudge.offsetPx(density = 2.625f, direction = com.supernova.launcher.gesture.SwipeDirection.RIGHT),
+            0.001f
+        )
+    }
 }

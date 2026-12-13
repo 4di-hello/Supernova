@@ -585,6 +585,9 @@ class SettingsActivity : AppCompatActivity() {
                     recreateForAccent(viewModel.state.value.prefs)
                 }
             },
+            openGestureOverview = {
+                com.supernova.launcher.ui.settings.GestureOverviewSheet.show(this, viewModel)
+            },
             showAutoBackups = ::showAutoBackups,
             editGesture = { gesture ->
                 showActionPicker(getString(EnumLabels.of(gesture)), GestureDefaults.pickerActions) {
@@ -1567,11 +1570,16 @@ class SettingsActivity : AppCompatActivity() {
                     payload = "${pick.app.packageName}/${pick.app.className}@${pick.app.userSerial}",
                     label = pick.app.label
                 )
-                is com.supernova.launcher.ui.ActionPick.Shortcut -> GestureBinding(
-                    GestureAction.LAUNCH_SHORTCUT,
-                    payload = "${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}",
-                    label = pick.label
-                )
+                is com.supernova.launcher.ui.ActionPick.Shortcut -> {
+                    com.supernova.launcher.data.ShortcutPins.pinOne(
+                        this, pick.app.packageName, pick.shortcutId, pick.app.userSerial
+                    )
+                    GestureBinding(
+                        GestureAction.LAUNCH_SHORTCUT,
+                        payload = "${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}",
+                        label = pick.label
+                    )
+                }
                 is com.supernova.launcher.ui.ActionPick.Activity ->
                     GestureBinding(GestureAction.LAUNCH_INTENT, payload = pick.intentUri, label = pick.label)
                 // Only a folder's own swipe rows offer this: there is no

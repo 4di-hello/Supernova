@@ -47,11 +47,13 @@ internal class AppEditDraft(
     private var savedEdit: AppOverride? = null
     private var previewJob: Job? = null
 
+    private val savedInitial = saved
+
     // The edit the sheet would save now. The name is the one typed, kept
     // only when it differs from the default.
     fun edit(): AppOverride {
         val typed = typedLabel
-        return AppOverride(
+        return savedInitial.copy(
             customLabel = typed.takeIf { it.isNotEmpty() && it != defaultLabel },
             hideLabel = binding.hideLabelSwitch.isChecked,
             iconShape = shape,
