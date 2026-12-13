@@ -443,6 +443,19 @@
     <string name="external_backup_now">Back up to folder now</string>
     <string name="external_backup_saved">Saved to folder: %1$s</string>
     <string name="external_backup_permission_failed">Could not persist access to the chosen folder</string>
+    <string name="export_encrypted_backup">Export encrypted backup</string>
+    <string name="export_encrypted_backup_subtitle">Protect the backup file with a password (AES-256-GCM)</string>
+    <string name="backup_password_title">Set backup password</string>
+    <string name="backup_password_hint">Password</string>
+    <string name="backup_password_confirm_hint">Confirm password</string>
+    <plurals name="backup_password_too_short">
+        <item quantity="one">Password must be at least %1$d character</item>
+        <item quantity="other">Password must be at least %1$d characters</item>
+    </plurals>
+    <string name="backup_password_mismatch">Passwords do not match</string>
+    <string name="backup_decrypt_title">Unlock encrypted backup</string>
+    <string name="backup_decrypt_action">Unlock</string>
+    <string name="backup_wrong_password">Wrong password or damaged encrypted backup</string>
     <string name="restore_backup_q">Restore this backup?</string>
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup. Your other settings stay. Your current setup is saved under Automatic backups first.</string>

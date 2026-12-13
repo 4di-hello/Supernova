@@ -603,6 +603,7 @@ class SettingsActivity : AppCompatActivity() {
             pickLockMethod = ::showLockMethodPicker,
             editHiddenApps = ::showHiddenAppsPicker,
             exportBackup = backup::pickExportFile,
+            exportEncryptedBackup = backup::pickEncryptedExportFile,
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
             pickExternalBackupFolder = {

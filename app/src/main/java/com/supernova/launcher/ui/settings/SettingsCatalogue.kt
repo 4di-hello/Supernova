@@ -102,6 +102,7 @@ object SettingsCatalogue {
         val openStylePicker: (SurfaceId) -> Unit = {},
         val showAutoBackups: () -> Unit = {},
         val exportBackup: () -> Unit = {},
+        val exportEncryptedBackup: () -> Unit = {},
         val importBackup: () -> Unit = {},
         // Phase 8 backup extras: ACTION_SEND a fresh export, factory-reset
         // the layout and prefs, re-run the onboarding wizard, and the
@@ -2053,6 +2054,11 @@ object SettingsCatalogue {
             R.string.settings_section_backup,
             listOf(
                 SettingItem.Row(R.string.export_backup, onClick = actions.exportBackup),
+                SettingItem.Row(
+                    R.string.export_encrypted_backup,
+                    subtitle = { context.getString(R.string.export_encrypted_backup_subtitle) },
+                    onClick = actions.exportEncryptedBackup
+                ).describedBy(R.string.export_encrypted_backup_subtitle),
                 SettingItem.Row(
                     R.string.import_backup,
                     subtitle = { context.getString(R.string.import_backup_subtitle) },
