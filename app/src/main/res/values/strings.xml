@@ -456,6 +456,21 @@
     <string name="backup_decrypt_title">Unlock encrypted backup</string>
     <string name="backup_decrypt_action">Unlock</string>
     <string name="backup_wrong_password">Wrong password or damaged encrypted backup</string>
+    <string name="focus_profiles">Focus profiles</string>
+    <string name="focus_profile_none">Normal (all apps)</string>
+    <string name="focus_profile_active">Active</string>
+    <string name="focus_profile_new">New focus profile</string>
+    <string name="focus_profile_default_name">Work</string>
+    <string name="focus_profile_edit_apps">Edit name &amp; hidden apps</string>
+    <string name="focus_profile_set_page">Preferred home page</string>
+    <string name="focus_profile_page_num">Page %1$d</string>
+    <plurals name="focus_profile_hidden_count">
+        <item quantity="one">%d hidden app</item>
+        <item quantity="other">%d hidden apps</item>
+    </plurals>
+    <string name="focus_profile_on_toast">Focus profile active: %1$s</string>
+    <string name="focus_profile_off_toast">Focus profile off</string>
+    <string name="focus_profile_limit_reached">Maximum number of focus profiles reached</string>
     <string name="restore_backup_q">Restore this backup?</string>
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup. Your other settings stay. Your current setup is saved under Automatic backups first.</string>

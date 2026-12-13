@@ -602,6 +602,9 @@ class SettingsActivity : AppCompatActivity() {
             openGestureOverview = { GestureOverviewSheet.show(this, viewModel) },
             pickLockMethod = ::showLockMethodPicker,
             editHiddenApps = ::showHiddenAppsPicker,
+            openFocusProfiles = {
+                com.supernova.launcher.ui.settings.FocusProfileSheet.show(this, viewModel, ::render)
+            },
             exportBackup = backup::pickExportFile,
             exportEncryptedBackup = backup::pickEncryptedExportFile,
             importBackup = backup::pickImportFile,

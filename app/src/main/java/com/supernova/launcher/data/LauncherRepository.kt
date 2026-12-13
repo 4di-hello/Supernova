@@ -803,6 +803,18 @@ class LauncherRepository(private val context: Context) {
         mutate { current -> current.copy(appOverrides = current.appOverrides - key) }
     }
 
+    suspend fun saveFocusProfile(profile: FocusProfile) {
+        mutate { current ->
+            current.copy(focusProfiles = FocusProfiles.upsert(current.focusProfiles, profile))
+        }
+    }
+
+    suspend fun deleteFocusProfile(profileId: String) {
+        mutate { current ->
+            current.copy(focusProfiles = FocusProfiles.remove(current.focusProfiles, profileId))
+        }
+    }
+
     // One placed app's own Edit (AppItemEdits): `label` is the app's own
     // name, what the copy shows with no name of its own; null edit = none.
     suspend fun setItemAppEdit(itemId: String, label: String, edit: AppOverride?) {

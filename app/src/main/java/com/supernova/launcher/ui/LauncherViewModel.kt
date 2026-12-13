@@ -1215,14 +1215,19 @@ class LauncherViewModel(
     // still show or open them once the space is locked.
     fun visibleApps(): List<LaunchableApp> {
         val current = state.value
-        val hidden = current.prefs.hiddenApps
+        val hidden = com.supernova.launcher.data.FocusProfiles.effectiveHiddenKeys(
+            current.prefs.hiddenApps,
+            current.model.focusProfiles,
+            current.prefs.activeFocusProfile
+        )
         // Launch counts only order the usage sorts: keyed on them always,
         // every app launch re-sorted the whole list at the next open.
         val sort = current.prefs.drawerSort
         val byUsage = sort == com.supernova.launcher.ui.DrawerSort.MOST_USED ||
             sort == com.supernova.launcher.ui.DrawerSort.RECENTLY_USED
         val inputs = listOf(
-            current.apps, hidden, current.model.appOverrides, sort,
+            current.apps, current.prefs.hiddenApps, current.prefs.activeFocusProfile,
+            current.model.focusProfiles, current.model.appOverrides, sort,
             launchCounts.takeIf { byUsage }, recentLaunches.takeIf { byUsage },
             java.util.Locale.getDefault()
         )
@@ -1230,6 +1235,27 @@ class LauncherViewModel(
         val apps = sortedApps(withOverrides(current.apps.filterNot { it.privateSpace || hiddenKey(it) in hidden }))
         visibleAppsMemo = Memo(inputs, apps to apps.map(::hiddenKey))
         return apps
+    }
+
+    fun focusProfiles(): List<com.supernova.launcher.data.FocusProfile> =
+        state.value.model.focusProfiles
+
+    fun activeFocusProfile(): com.supernova.launcher.data.FocusProfile? =
+        com.supernova.launcher.data.FocusProfiles.active(
+            state.value.model.focusProfiles,
+            state.value.prefs.activeFocusProfile
+        )
+
+    fun setActiveFocusProfile(profileId: String) = set(Pref.activeFocusProfile, profileId)
+
+    fun saveFocusProfile(profile: com.supernova.launcher.data.FocusProfile) =
+        persist { repository.saveFocusProfile(profile) }
+
+    fun deleteFocusProfile(profileId: String) {
+        if (state.value.prefs.activeFocusProfile == profileId) {
+            set(Pref.activeFocusProfile, "")
+        }
+        persist { repository.deleteFocusProfile(profileId) }
     }
 
     // visibleApps() with each app's key beside it, by position.
