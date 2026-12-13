@@ -598,6 +598,7 @@ class SettingsActivity : AppCompatActivity() {
             editHomeButton = {
                 showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, ::saveHomeButton)
             },
+            showIconSwipes = ::showIconSwipes,
             pickLockMethod = ::showLockMethodPicker,
             editHiddenApps = ::showHiddenAppsPicker,
             exportBackup = backup::pickExportFile,
@@ -2017,6 +2018,26 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.lock_admin_explanation)
             )
         runLogged("ask for device admin") { deviceAdminLauncher.launch(intent) }
+    }
+
+    // Read-only: a swipe is changed on its icon, from the icon's edit sheet.
+    private fun showIconSwipes() {
+        val entries = com.supernova.launcher.ui.settings.IconSwipeList.entries(
+            viewModel.state.value.model.items, getString(R.string.icon_swipe_unnamed)
+        )
+        val none = getString(R.string.swipe_none)
+        val message = if (entries.isEmpty()) {
+            getString(R.string.icon_swipes_empty)
+        } else {
+            entries.joinToString("\n\n") { entry ->
+                getString(R.string.icon_swipes_entry, entry.label, entry.up ?: none, entry.down ?: none)
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.icon_swipes)
+            .setMessage(message)
+            .setPositiveButton(R.string.ok, null)
+            .show()
     }
 
     private fun showAutoBackups() {

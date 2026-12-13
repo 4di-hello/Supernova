@@ -266,6 +266,14 @@
     <string name="unhide_app">Einblenden</string>
     <string name="set_swipe_up_action">Aktion für Wischen nach oben festlegen</string>
     <string name="swipe_none">Keine Aktion</string>
+    <string name="icon_swipes">Wischgesten auf Icons</string>
+    <plurals name="icon_swipes_count">
+        <item quantity="one">%d Icon</item>
+        <item quantity="other">%d Icons</item>
+    </plurals>
+    <string name="icon_swipes_entry">%1$s\n↑ %2$s\n↓ %3$s</string>
+    <string name="icon_swipes_empty">Noch kein Icon hat eine Wischgeste. Halte ein Icon gedrückt und bearbeite es, um eine festzulegen.</string>
+    <string name="icon_swipe_unnamed">Belegt</string>
     <string name="swipe_up_title">Nach oben wischen</string>
     <string name="swipe_down_title">Nach unten wischen</string>
     <string name="swipe_to_open_folder">Ordner durch Wischen öffnen</string>

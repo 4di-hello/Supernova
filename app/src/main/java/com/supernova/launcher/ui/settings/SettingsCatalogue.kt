@@ -84,6 +84,7 @@ object SettingsCatalogue {
         val showWhatsNew: () -> Unit = {},
         val editGesture: (Gesture) -> Unit = {},
         val editHomeButton: () -> Unit = {},
+        val showIconSwipes: () -> Unit = {},
         val pickLockMethod: () -> Unit = {},
         val editHiddenApps: () -> Unit = {},
         val editSearchChips: () -> Unit = {},
@@ -1971,6 +1972,21 @@ object SettingsCatalogue {
                 rows.gestureRow(Gesture.DOUBLE_TAP),
                 rows.gestureRow(Gesture.DOUBLE_TAP_SWIPE_UP),
                 rows.gestureRow(Gesture.DOUBLE_TAP_SWIPE_DOWN),
+                // The swipes set on single icons, which each icon's edit
+                // sheet holds: here all of them in one list.
+                SettingItem.Row(
+                    R.string.icon_swipes,
+                    subtitle = { _ ->
+                        val count = viewModel.state.value.model.items
+                            .count { it.swipeAction != null || it.swipeActionDown != null }
+                        if (count == 0) {
+                            context.getString(R.string.option_none)
+                        } else {
+                            context.resources.getQuantityString(R.plurals.icon_swipes_count, count, count)
+                        }
+                    },
+                    onClick = actions.showIconSwipes
+                ),
                 SettingItem.Header(R.string.group_two_fingers),
                 rows.gestureRow(Gesture.PINCH_IN),
                 rows.gestureRow(Gesture.PINCH_OUT),

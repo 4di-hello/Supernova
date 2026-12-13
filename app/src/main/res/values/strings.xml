@@ -300,6 +300,14 @@
     <string name="swipe_none">Nothing</string>
     <string name="swipe_up_title">Swipe up</string>
     <string name="swipe_down_title">Swipe down</string>
+    <string name="icon_swipes">Icon swipes</string>
+    <plurals name="icon_swipes_count">
+        <item quantity="one">%d icon</item>
+        <item quantity="other">%d icons</item>
+    </plurals>
+    <string name="icon_swipes_entry">%1$s\n↑ %2$s\n↓ %3$s</string>
+    <string name="icon_swipes_empty">No icon has a swipe yet. To give one a swipe, long-press it and edit it.</string>
+    <string name="icon_swipe_unnamed">Set</string>
     <string name="swipe_to_open_folder">Swipe to open folder</string>
     <string name="swipe_to_open_folder_summary">Tap opens the first app, swipe up opens the folder</string>
     <string name="open_folder">Open folder</string>
