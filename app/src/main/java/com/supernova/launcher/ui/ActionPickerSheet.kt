@@ -51,12 +51,14 @@ sealed class ActionPick {
 // with icons - the launcher's own actions, every app (hidden ones too; an app
 // kept out of the drawer is exactly the one a gesture should reach), and the
 // apps' shortcut screens (a direct dial, a Maps route, a Gmail label).
+@Suppress("LongParameterList")
 class ActionPickerSheet private constructor(
     private val context: Context,
     private val viewModel: LauncherViewModel,
     private val actions: List<GestureAction>,
     // Only the Apps list, with no tabs: a feed card's apps and shortcuts.
     private val appsOnly: Boolean,
+    private val preferredApp: LaunchableApp?,
     private val onPick: (ActionPick) -> Unit
 ) {
 
@@ -223,7 +225,23 @@ class ActionPickerSheet private constructor(
         return listOf(none) + actionRows + listOfNotNull(activities)
     }
 
-    private fun appRows(): List<Row> =
+    private val preferredShortcuts: () -> List<Row> = {
+        val app = preferredApp
+        if (app == null) {
+            emptyList()
+        } else {
+            viewModel.appCatalog().appShortcuts(app.packageName, app.userSerial).map { info ->
+                val shortName = (info.shortLabel ?: info.longLabel ?: info.id).toString()
+                val label = "${app.label}: $shortName"
+                val icon = viewModel.appCatalog().shortcutIcon(info) ?: viewModel.appCatalog().iconFor(app)
+                Row(icon, label, listOf(label, shortName, app.label)) {
+                    picked(ActionPick.Shortcut(app, info.id, label))
+                }
+            }
+        }
+    }
+
+    private fun appRows(): List<Row> = preferredShortcuts() +
         com.supernova.launcher.data.LabelOrder.sorted(viewModel.appsForPicking()) { it.label }.map { app ->
             Row(viewModel.appCatalog().iconFor(app), app.label) { pickAppOrShortcut(app) }
         }
@@ -255,7 +273,7 @@ class ActionPickerSheet private constructor(
         val screens = runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0) }
             .getOrDefault(emptyList())
             .filter { it.activityInfo.exported && it.activityInfo.packageName != context.packageName }
-        return screens
+        val legacyRows = screens
             .map { info -> info to runCatching { info.loadLabel(pm).toString() }.getOrDefault(info.activityInfo.name) }
             .let { labelled -> com.supernova.launcher.data.LabelOrder.sorted(labelled) { (_, label) -> label } }
             .map { (info, label) ->
@@ -265,6 +283,7 @@ class ActionPickerSheet private constructor(
                     picked(ActionPick.Legacy(component, label))
                 }
             }
+        return preferredShortcuts() + legacyRows
     }
 
     private fun pickPage(onPage: (Int, String) -> Unit) =
@@ -343,13 +362,15 @@ class ActionPickerSheet private constructor(
         private const val MIN_TYPING_LIST_DP = 120
         private const val TAB_COUNT = 3
 
+        @Suppress("LongParameterList")
         fun show(
             context: Context,
             viewModel: LauncherViewModel,
             title: CharSequence,
             actions: List<GestureAction>,
+            preferredApp: LaunchableApp? = null,
             onPick: (ActionPick) -> Unit
-        ) = ActionPickerSheet(context, viewModel, actions, appsOnly = false, onPick).show(title)
+        ) = ActionPickerSheet(context, viewModel, actions, appsOnly = false, preferredApp, onPick).show(title)
 
         // Apps alone, with icons: tapping one offers it or one of its own
         // shortcuts, as the gesture picker's Apps tab does.
@@ -358,6 +379,6 @@ class ActionPickerSheet private constructor(
             viewModel: LauncherViewModel,
             title: CharSequence,
             onPick: (ActionPick) -> Unit
-        ) = ActionPickerSheet(context, viewModel, emptyList(), appsOnly = true, onPick).show(title)
+        ) = ActionPickerSheet(context, viewModel, emptyList(), appsOnly = true, preferredApp = null, onPick).show(title)
     }
 }

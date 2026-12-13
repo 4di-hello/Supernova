@@ -67,7 +67,9 @@ object StoredIntents {
     fun dialInsteadOfCall(item: LauncherItem): LauncherItem = item.copy(
         intentUri = item.intentUri?.let(::dialInsteadOfCall),
         swipeAction = item.swipeAction?.let(::dialInsteadOfCall),
-        swipeActionDown = item.swipeActionDown?.let(::dialInsteadOfCall)
+        swipeActionDown = item.swipeActionDown?.let(::dialInsteadOfCall),
+        swipeActionLeft = item.swipeActionLeft?.let(::dialInsteadOfCall),
+        swipeActionRight = item.swipeActionRight?.let(::dialInsteadOfCall)
     )
 
     // The same for a whole backup, as it is restored: written out again

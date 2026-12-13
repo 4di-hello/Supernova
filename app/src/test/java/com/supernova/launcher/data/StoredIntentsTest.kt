@@ -97,6 +97,36 @@ class StoredIntentsTest {
     }
 
     @Test
+    fun anImportedItemsSidewaysSwipesDialToo() {
+        val call = "intent:5550100#Intent;scheme=tel;action=android.intent.action.CALL;end"
+        val dial = call.replace(".CALL;", ".DIAL;")
+        val item = StoredIntents.dialInsteadOfCall(
+            LauncherItem(
+                id = "a", itemType = ItemType.SHORTCUT, swipeActionLeft = call, swipeActionRight = call
+            )
+        )
+
+        assertEquals(dial, item.swipeActionLeft)
+        assertEquals(dial, item.swipeActionRight)
+    }
+
+    @Test
+    fun anAppDefaultSwipeInABackupDialsToo() {
+        val call = "intent:5550100#Intent;scheme=tel;action=android.intent.action.CALL;end"
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val payload = BackupPayload(
+            exportedAtEpochMs = 1L,
+            model = LauncherModel(appOverrides = mapOf("0/a/b" to AppOverride(swipeLeft = call, swipeUp = call))),
+            prefs = LauncherPrefs()
+        )
+
+        val turned = StoredIntents.dialInsteadOfCall(payload, json).model.appOverrides.getValue("0/a/b")
+
+        assertEquals(call.replace(".CALL;", ".DIAL;"), turned.swipeLeft)
+        assertEquals(call.replace(".CALL;", ".DIAL;"), turned.swipeUp)
+    }
+
+    @Test
     fun anEscapedActionIsReadAsTheIntentReadsIt() {
         // Intent.parseUri decodes %-escapes; a gesture binding escapes '%' once more.
         listOf(

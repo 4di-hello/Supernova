@@ -58,7 +58,8 @@ class HomeGestureDetector(
     // swipe-down alone. Cleared on every down.
     private var suppressUp = false
     private var suppressDown = false
-    private var suppressSideways = false
+    private var suppressLeft = false
+    private var suppressRight = false
     // True between the second tap of a double-tap and its lift, which the
     // double-tap path owns.
     private var doubleTapActive = false
@@ -177,7 +178,8 @@ class HomeGestureDetector(
                 swipeDownY = event.y
                 suppressUp = false
                 suppressDown = false
-                suppressSideways = false
+                suppressLeft = false
+                suppressRight = false
                 // Belt and braces: the double-tap's own lift clears this, but
                 // a stream that ends without one must not arm the next.
                 doubleTapActive = false
@@ -259,10 +261,17 @@ class HomeGestureDetector(
     // Called from the icon's touch listener as the press lands, which is after
     // this detector has seen the same down and cleared the flags.
     // A paged dock claims the sideways lift the same way, for its own pages.
-    fun suppressSwipe(up: Boolean, down: Boolean, sideways: Boolean = false) {
+    fun suppressSwipe(
+        up: Boolean,
+        down: Boolean,
+        sideways: Boolean = false,
+        left: Boolean = sideways,
+        right: Boolean = sideways
+    ) {
         if (up) suppressUp = true
         if (down) suppressDown = true
-        if (sideways) suppressSideways = true
+        if (left) suppressLeft = true
+        if (right) suppressRight = true
     }
 
     private var swipedMidStream = false
@@ -314,7 +323,9 @@ class HomeGestureDetector(
         val claimed = when (gesture) {
             Gesture.SWIPE_UP -> suppressUp || pageOwnsLift(dx)
             Gesture.SWIPE_DOWN -> suppressDown || pageOwnsLift(dx)
-            else -> suppressSideways
+            Gesture.SWIPE_LEFT -> suppressLeft
+            Gesture.SWIPE_RIGHT -> suppressRight
+            else -> suppressLeft && suppressRight
         }
         if (!claimed) onGesture(gesture)
     }

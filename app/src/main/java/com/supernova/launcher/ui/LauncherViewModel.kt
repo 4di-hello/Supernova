@@ -52,6 +52,7 @@ import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureBinding
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.SwipeDirection
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.runLogged
@@ -1727,11 +1728,24 @@ class LauncherViewModel(
     suspend fun availableIconPacks(): List<IconPack> =
         withContext(Dispatchers.Default) { catalog.availableIconPacks() }
 
-    fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) {
-        persist { repository.setSwipeAction(itemId, component, label, down) }
+    fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) =
+        setSwipeAction(itemId, if (down) SwipeDirection.DOWN else SwipeDirection.UP, component, label)
+
+    fun setSwipeAction(itemId: String, direction: SwipeDirection, component: String?, label: String?) {
+        persist { repository.setSwipeAction(itemId, direction, component, label) }
         val serial = state.value.model.items.firstOrNull { it.id == itemId }?.userSerial ?: 0L
         pinShortcutTarget(component, serial)
     }
+
+    fun setAppDefaultSwipe(app: LaunchableApp, direction: SwipeDirection, component: String?, label: String?) =
+        setAppDefaultSwipe(hiddenKey(app), direction, component, label)
+
+    fun setAppDefaultSwipe(appKey: String, direction: SwipeDirection, component: String?, label: String?) {
+        persist { repository.setAppDefaultSwipe(appKey, direction, component, label) }
+        pinShortcutTarget(component, appKey.substringBefore('/').toLongOrNull() ?: 0L)
+    }
+
+    fun clearAllIconSwipes() = persist { repository.clearAllIconSwipes() }
 
     fun addPage() = persist { repository.addPage() }
 
@@ -1843,10 +1857,10 @@ class LauncherViewModel(
     fun repinShortcutsOnce() {
         if (shortcutsRepinned) return
         shortcutsRepinned = true
-        val items = state.value.model.items
+        val model = state.value.model
         val prefs = state.value.prefs
         viewModelScope.launch(Dispatchers.IO) {
-            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), items, prefs)
+            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), model.items, prefs, model.appOverrides)
         }
     }
 

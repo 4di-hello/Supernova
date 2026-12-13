@@ -69,6 +69,11 @@ data class LauncherItem(
     // Swipe-down twin of swipeAction/swipeLabel; same encoding.
     val swipeActionDown: String? = null,
     val swipeLabelDown: String? = null,
+    // Swipe-left / swipe-right twins of swipeAction/swipeLabel; same encoding.
+    val swipeActionLeft: String? = null,
+    val swipeLabelLeft: String? = null,
+    val swipeActionRight: String? = null,
+    val swipeLabelRight: String? = null,
     // Folders only, "Swipe to open folder": a tap launches the first
     // app in the folder and a swipe up opens it. A swipe-up action the folder
     // holds is kept, unused, until this goes off again.
@@ -135,12 +140,30 @@ data class AppOverride(
     val iconBase64: String? = null,
     // Per-app icon variant when no explicit icon is set: THEMED (system
     // monochrome) or ORIGINAL (the app's own icon, unshaped); null = default.
-    val iconVariant: String? = null
+    val iconVariant: String? = null,
+    // App-wide default swipes: every copy of this app on the home screen
+    // does them, in a direction it has no swipe of its own for
+    // (gesture/IconSwipe).
+    val swipeUp: String? = null,
+    val swipeUpLabel: String? = null,
+    val swipeDown: String? = null,
+    val swipeDownLabel: String? = null,
+    val swipeLeft: String? = null,
+    val swipeLeftLabel: String? = null,
+    val swipeRight: String? = null,
+    val swipeRightLabel: String? = null
 ) {
-    fun isEmpty(): Boolean =
-        customLabel == null && !hideLabel && iconShape == null &&
-            iconPackPackage == null && iconDrawableName == null && iconBase64 == null &&
-            iconVariant == null
+    fun hasSwipes(): Boolean =
+        swipeUp != null || swipeDown != null || swipeLeft != null || swipeRight != null
+
+    private fun hasVisualEdits(): Boolean {
+        val hasLabelEdit = customLabel != null || hideLabel
+        val hasIconEdit = iconShape != null || iconPackPackage != null || iconDrawableName != null
+        val hasStyleEdit = iconBase64 != null || iconVariant != null
+        return hasLabelEdit || hasIconEdit || hasStyleEdit
+    }
+
+    fun isEmpty(): Boolean = !hasVisualEdits() && !hasSwipes()
 }
 
 const val CURRENT_MODEL_VERSION = 6

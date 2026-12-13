@@ -6,6 +6,8 @@ import android.os.UserManager
 import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.IconSwipe
+import com.supernova.launcher.gesture.SwipeDirection
 import com.supernova.launcher.runLogged
 
 // Every app shortcut on the home screen is pinned to this launcher (see
@@ -24,8 +26,13 @@ internal object ShortcutPins {
 
     // The app shortcuts a layout and its settings open, by app and user: its
     // shortcut icons, its icons' swipes, and the home gestures' and home
-    // button's targets. Launcher actions and intents are no app shortcuts.
-    fun wanted(items: List<LauncherItem>, prefs: LauncherPrefs? = null): Map<Owner, Set<String>> {
+    // button's targets, and the apps' default swipes. Launcher actions and
+    // intents are no app shortcuts.
+    fun wanted(
+        items: List<LauncherItem>,
+        prefs: LauncherPrefs? = null,
+        appOverrides: Map<String, AppOverride> = emptyMap()
+    ): Map<Owner, Set<String>> {
         val icons = items.asSequence()
             .filter { it.itemType == ItemType.SHORTCUT && it.intentUri == null }
             .mapNotNull { item ->
@@ -34,10 +41,18 @@ internal object ShortcutPins {
                 Owner(pkg, item.userSerial) to id
             }
         val swipes = items.asSequence().flatMap { item ->
-            sequenceOf(item.swipeAction, item.swipeActionDown).mapNotNull { target(it, item.userSerial) }
+            SwipeDirection.entries.asSequence()
+                .mapNotNull { IconSwipe.ownSwipe(item, it)?.action }
+                .mapNotNull { target(it, item.userSerial) }
+        }
+        val appDefaults = appOverrides.asSequence().flatMap { (key, override) ->
+            val serial = key.substringBefore('/').toLongOrNull() ?: 0L
+            SwipeDirection.entries.asSequence()
+                .mapNotNull { IconSwipe.appDefaultSwipe(override, it)?.action }
+                .mapNotNull { target(it, serial) }
         }
         val gestures = prefs?.let(::gestureTargets).orEmpty().asSequence().mapNotNull { target(it, 0L) }
-        return (icons + swipes + gestures)
+        return (icons + swipes + appDefaults + gestures)
             .groupBy({ it.first }, { it.second })
             .mapValues { it.value.toSet() }
     }
@@ -62,8 +77,12 @@ internal object ShortcutPins {
     // pinShortcuts sets an app's whole pinned list, so it is the list already
     // pinned plus the missing ones; ids the app no longer has are skipped by
     // the system. Needs the home role, so it is a no-op until then.
-    fun repin(context: Context, items: List<LauncherItem>, prefs: LauncherPrefs? = null) =
-        pin(context, wanted(items, prefs))
+    fun repin(
+        context: Context,
+        items: List<LauncherItem>,
+        prefs: LauncherPrefs? = null,
+        appOverrides: Map<String, AppOverride> = emptyMap()
+    ) = pin(context, wanted(items, prefs, appOverrides))
 
     // The shortcut a gesture or an icon swipe was just set to, pinned right
     // away; anything else it was set to is left alone.

@@ -300,13 +300,6 @@
     <string name="swipe_none">Nothing</string>
     <string name="swipe_up_title">Swipe up</string>
     <string name="swipe_down_title">Swipe down</string>
-    <string name="icon_swipes">Icon swipes</string>
-    <plurals name="icon_swipes_count">
-        <item quantity="one">%d icon</item>
-        <item quantity="other">%d icons</item>
-    </plurals>
-    <string name="icon_swipes_entry">%1$s\n↑ %2$s\n↓ %3$s</string>
-    <string name="icon_swipes_empty">No icon has a swipe yet. To give one a swipe, long-press it and edit it.</string>
     <string name="icon_swipe_unnamed">Set</string>
     <string name="swipe_to_open_folder">Swipe to open folder</string>
     <string name="swipe_to_open_folder_summary">Tap opens the first app, swipe up opens the folder</string>
@@ -1294,4 +1287,21 @@
     <string name="a11y_taller">Make taller</string>
     <string name="a11y_shorter">Make shorter</string>
     <string name="a11y_no_room">No free spot there</string>
+    <!-- 4-way icon swipes and the gesture overview -->
+    <string name="swipe_left_title">Swipe left</string>
+    <string name="swipe_right_title">Swipe right</string>
+    <string name="set_swipe_left_action">Set swipe left action</string>
+    <string name="set_swipe_right_action">Set swipe right action</string>
+    <string name="swipe_inherited">%1$s (app default)</string>
+    <string name="icon_swipes_overview">Icon &amp; folder swipes</string>
+    <plurals name="icon_swipes_overview_count">
+        <item quantity="one">%d swipe set</item>
+        <item quantity="other">%d swipes set</item>
+    </plurals>
+    <string name="icon_swipes_overview_empty">No icon or folder swipes set</string>
+    <string name="icon_swipes_clear_all">Clear all</string>
+    <string name="icon_swipes_clear_all_confirm">Remove all icon, folder and app-default swipe actions?</string>
+    <string name="icon_swipes_app_default">App default</string>
+    <string name="icon_swipes_cleared">Removed</string>
+    <string name="icon_swipes_tap_to_clear">Tap a row to remove it</string>
 </resources>

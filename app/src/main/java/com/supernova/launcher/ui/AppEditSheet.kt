@@ -38,27 +38,17 @@ object AppEditSheet {
         val onSave: (label: String, edit: AppOverride) -> Unit
     )
 
+    @Suppress("LongParameterList")
     fun show(
         context: Context,
         scope: CoroutineScope,
         viewModel: LauncherViewModel,
-        // Null only with shortcut, for one with no app behind it.
         app: LaunchableApp?,
-        // Host-provided photo picker (the ActivityResult launcher must be
-        // registered on the activity); null hides the photo options.
         pickPhoto: PhotoPicker? = null,
-        // Per-item swipe editing. Non-null only when editing a placed
-        // workspace item: `swipeLabels` reads the current up/down labels and
-        // `onEditSwipe` opens the host picker, calling back with the chosen
-        // label (null = cleared) so the row can refresh without racing the
-        // async model write.
-        swipeLabels: ((down: Boolean) -> String?)? = null,
-        onEditSwipe: ((down: Boolean, onPicked: (String?) -> Unit) -> Unit)? = null,
+        swipeLabels: ((com.supernova.launcher.gesture.SwipeDirection) -> String?)? = null,
+        onEditSwipe: ((com.supernova.launcher.gesture.SwipeDirection, onPicked: (String?) -> Unit) -> Unit)? = null,
         shortcut: ShortcutEdit? = null,
-        // Opened from the drawer: the sheet also lists the drawer tabs and
-        // folders to put the app in.
         fromDrawer: Boolean = false,
-        // A placed copy of `app`: the edit is that copy's own.
         placed: com.supernova.launcher.data.LauncherItem? = null
     ) {
         if (app == null && shortcut == null) return
@@ -70,78 +60,102 @@ object AppEditSheet {
         val current = shortcut?.edit ?: openingEdit(viewModel, app, placed, rawLabel)
 
         dressForPreview(context, viewModel, dialog, binding)
+        val defaultLabel = bindHeaderFields(binding, viewModel, app, shortcut, current, rawLabel)
+        val draft = AppEditDraft(binding, scope, viewModel, defaultLabel, saved = current)
+        draft.preview = shortcut?.preview ?: app?.let { a -> { edit -> viewModel.appCatalog().previewIcon(a, edit) } }
+        draft.bind()
+        bindIconRow(scope, viewModel, draft, pickPhoto, app)
+        if (swipeLabels != null && onEditSwipe != null) {
+            bindSwipeRows(context, binding, swipeLabels, onEditSwipe)
+        }
+        bindActionButtons(context, dialog, binding, viewModel, draft, defaultLabel, app, shortcut, fromDrawer, placed)
+        dialog.show()
+    }
+
+    @Suppress("LongParameterList")
+    private fun bindHeaderFields(
+        binding: SheetAppEditBinding,
+        viewModel: LauncherViewModel,
+        app: LaunchableApp?,
+        shortcut: ShortcutEdit?,
+        current: AppOverride,
+        rawLabel: String
+    ): String {
         if (viewModel.state.value.prefs.labsShowComponent && app != null && shortcut == null) {
             binding.editComponent.text = "${app.packageName}/${app.className}"
             binding.editComponent.visibility = android.view.View.VISIBLE
         }
         binding.hideLabelSwitch.isChecked = current.hideLabel
-        // The whole row toggles it, as the sheet's other switch rows do.
         binding.hideLabelRow.setOnClickListener { binding.hideLabelSwitch.toggle() }
-
-        // The name with no edit: shown when the field is cleared, and saved
-        // when it's left empty or matches.
         val defaultLabel = shortcut?.let { it.originalLabel ?: it.label } ?: rawLabel
         binding.editLabelLayout.placeholderText = defaultLabel
-        // The field opens on the name shown now, the user's own or the
-        // app's, as a folder's does, so a small change is a small edit.
         binding.editLabel.setText(shortcut?.label ?: current.customLabel ?: defaultLabel)
-        val draft = AppEditDraft(binding, scope, viewModel, defaultLabel, saved = current)
-        draft.preview = shortcut?.preview ?: app?.let { a -> { edit -> viewModel.appCatalog().previewIcon(a, edit) } }
-        draft.bind()
-        bindIconRow(scope, viewModel, draft, pickPhoto, app)
+        return defaultLabel
+    }
 
-        if (swipeLabels != null && onEditSwipe != null) {
-            // Track the labels locally: the picker commits asynchronously, so
-            // re-reading model state right after a pick would still be stale;
-            // the picker hands back the chosen label directly instead.
-            var upLabel = swipeLabels(false)
-            var downLabel = swipeLabels(true)
-            fun render() {
-                val none = context.getString(R.string.swipe_none)
-                binding.swipeUpValue.text = upLabel ?: none
-                binding.swipeDownValue.text = downLabel ?: none
-            }
-            binding.swipeUpRow.visibility = android.view.View.VISIBLE
-            binding.swipeDownRow.visibility = android.view.View.VISIBLE
-            render()
-            binding.swipeUpRow.setOnClickListener {
-                onEditSwipe(false) { picked -> upLabel = picked; render() }
-            }
-            binding.swipeDownRow.setOnClickListener {
-                onEditSwipe(true) { picked -> downLabel = picked; render() }
-            }
-        }
-
+    @Suppress("LongParameterList")
+    private fun bindActionButtons(
+        context: Context,
+        dialog: android.app.Dialog,
+        binding: SheetAppEditBinding,
+        viewModel: LauncherViewModel,
+        draft: AppEditDraft,
+        defaultLabel: String,
+        app: LaunchableApp?,
+        shortcut: ShortcutEdit?,
+        fromDrawer: Boolean,
+        placed: com.supernova.launcher.data.LauncherItem?
+    ) {
         if (shortcut != null) {
             binding.resetButton.setOnClickListener { draft.reset(AppOverride()) }
             binding.saveButton.setOnClickListener {
-                // A shortcut's name is saved on the item, not in the edit.
                 shortcut.onSave(draft.typedLabel.ifEmpty { defaultLabel }, draft.edit().copy(customLabel = null))
                 dialog.dismiss()
             }
-            dialog.show()
             return
         }
-        // From here on an app is being edited.
-        app ?: return
-
-        val groups = DrawerGroupsPick.forSheet(context, viewModel, app, fromDrawer, binding)
-
-        // Reset clears the icon and name edits in the sheet, not the groups:
-        // those are where the app lives, as Select apps sets them. Like
-        // every other change it lands with Save, so a stray tap costs nothing.
-        // A placed copy with no edit of its own draws the drawer's icon.
+        val targetApp = app ?: return
+        val groups = DrawerGroupsPick.forSheet(context, viewModel, targetApp, fromDrawer, binding)
         binding.resetButton.setOnClickListener {
-            draft.reset(if (placed != null) viewModel.overrideFor(app) else AppOverride())
+            draft.reset(if (placed != null) viewModel.overrideFor(targetApp) else AppOverride())
         }
-
         binding.saveButton.setOnClickListener {
-            save(viewModel, app, placed, draft.edit().takeUnless { it.isEmpty() })
+            save(viewModel, targetApp, placed, draft.edit().takeUnless { it.isEmpty() })
             groups?.save()
             dialog.dismiss()
         }
+    }
 
-        dialog.show()
+    private fun bindSwipeRows(
+        context: Context,
+        binding: SheetAppEditBinding,
+        swipeLabels: (com.supernova.launcher.gesture.SwipeDirection) -> String?,
+        onEditSwipe: (com.supernova.launcher.gesture.SwipeDirection, onPicked: (String?) -> Unit) -> Unit
+    ) {
+        val dir = com.supernova.launcher.gesture.SwipeDirection.entries
+        val labels = dir.associateWith { swipeLabels(it) }.toMutableMap()
+        val rows = mapOf(
+            com.supernova.launcher.gesture.SwipeDirection.UP to (binding.swipeUpRow to binding.swipeUpValue),
+            com.supernova.launcher.gesture.SwipeDirection.DOWN to (binding.swipeDownRow to binding.swipeDownValue),
+            com.supernova.launcher.gesture.SwipeDirection.LEFT to (binding.swipeLeftRow to binding.swipeLeftValue),
+            com.supernova.launcher.gesture.SwipeDirection.RIGHT to (binding.swipeRightRow to binding.swipeRightValue)
+        )
+        fun render() {
+            val none = context.getString(R.string.swipe_none)
+            rows.forEach { (direction, pair) ->
+                pair.second.text = labels[direction] ?: swipeLabels(direction) ?: none
+            }
+        }
+        rows.forEach { (direction, pair) ->
+            pair.first.visibility = android.view.View.VISIBLE
+            pair.first.setOnClickListener {
+                onEditSwipe(direction) { picked ->
+                    labels[direction] = picked
+                    render()
+                }
+            }
+        }
+        render()
     }
 
     // The preview names the item, so the sheet has no title of its own;
@@ -183,7 +197,8 @@ object AppEditSheet {
 
     private const val HOME_FADE_MS = 150L
 
-    // A placed copy's edit is its own; the drawer's is the app's. Null resets.
+    // A placed copy's edit is its own; the drawer's is the app's (preserving
+    // any app-wide default swipes committed live while the sheet was open).
     private fun save(
         viewModel: LauncherViewModel,
         app: LaunchableApp,
@@ -191,9 +206,26 @@ object AppEditSheet {
         edit: AppOverride?
     ) {
         if (placed != null) {
-            viewModel.setItemAppEdit(placed, app, edit)
+            val clean = edit?.copy(
+                swipeUp = null, swipeUpLabel = null,
+                swipeDown = null, swipeDownLabel = null,
+                swipeLeft = null, swipeLeftLabel = null,
+                swipeRight = null, swipeRightLabel = null
+            )?.takeUnless { it.isEmpty() }
+            viewModel.setItemAppEdit(placed, app, clean)
         } else {
-            viewModel.setAppOverride(app) { edit ?: AppOverride() }
+            viewModel.setAppOverride(app) { latest ->
+                (edit ?: AppOverride()).copy(
+                    swipeUp = latest.swipeUp,
+                    swipeUpLabel = latest.swipeUpLabel,
+                    swipeDown = latest.swipeDown,
+                    swipeDownLabel = latest.swipeDownLabel,
+                    swipeLeft = latest.swipeLeft,
+                    swipeLeftLabel = latest.swipeLeftLabel,
+                    swipeRight = latest.swipeRight,
+                    swipeRightLabel = latest.swipeRightLabel
+                )
+            }
         }
     }
 

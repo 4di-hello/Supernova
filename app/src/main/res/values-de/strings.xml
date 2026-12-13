@@ -266,13 +266,6 @@
     <string name="unhide_app">Einblenden</string>
     <string name="set_swipe_up_action">Aktion für Wischen nach oben festlegen</string>
     <string name="swipe_none">Keine Aktion</string>
-    <string name="icon_swipes">Wischgesten auf Icons</string>
-    <plurals name="icon_swipes_count">
-        <item quantity="one">%d Icon</item>
-        <item quantity="other">%d Icons</item>
-    </plurals>
-    <string name="icon_swipes_entry">%1$s\n↑ %2$s\n↓ %3$s</string>
-    <string name="icon_swipes_empty">Noch kein Icon hat eine Wischgeste. Halte ein Icon gedrückt und bearbeite es, um eine festzulegen.</string>
     <string name="icon_swipe_unnamed">Belegt</string>
     <string name="swipe_up_title">Nach oben wischen</string>
     <string name="swipe_down_title">Nach unten wischen</string>
@@ -1133,4 +1126,21 @@
     <string name="a11y_taller">Höher machen</string>
     <string name="a11y_shorter">Niedriger machen</string>
     <string name="a11y_no_room">Dort ist kein Platz frei</string>
+    <!-- Wischgesten in vier Richtungen und die Gestenübersicht -->
+    <string name="swipe_left_title">Nach links wischen</string>
+    <string name="swipe_right_title">Nach rechts wischen</string>
+    <string name="set_swipe_left_action">Aktion für Wischen nach links festlegen</string>
+    <string name="set_swipe_right_action">Aktion für Wischen nach rechts festlegen</string>
+    <string name="swipe_inherited">%1$s (App-Standard)</string>
+    <string name="icon_swipes_overview">Icon- &amp; Ordner-Wischgesten</string>
+    <plurals name="icon_swipes_overview_count">
+        <item quantity="one">%d Wischgeste festgelegt</item>
+        <item quantity="other">%d Wischgesten festgelegt</item>
+    </plurals>
+    <string name="icon_swipes_overview_empty">Keine Icon- oder Ordner-Wischgesten festgelegt</string>
+    <string name="icon_swipes_clear_all">Alle löschen</string>
+    <string name="icon_swipes_clear_all_confirm">Alle Wischaktionen von Icons, Ordnern und App-Standards entfernen?</string>
+    <string name="icon_swipes_app_default">App-Standard</string>
+    <string name="icon_swipes_cleared">Entfernt</string>
+    <string name="icon_swipes_tap_to_clear">Tippe auf eine Zeile, um sie zu entfernen</string>
 </resources>

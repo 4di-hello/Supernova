@@ -93,4 +93,27 @@ class ShortcutPinsTest {
             ShortcutPins.wanted(items, prefs)
         )
     }
+
+    @Test
+    fun includesSidewaysAndAppDefaultSwipes() {
+        val items = listOf(
+            LauncherItem(
+                id = "i", itemType = ItemType.APP, packageName = "com.a", userSerial = 10L,
+                swipeActionLeft = "com.a|left", swipeActionRight = "com.a|right@11"
+            )
+        )
+        val overrides = mapOf(
+            "12/com.b/com.b.Main" to AppOverride(swipeLeft = "com.b|l", swipeDown = "com.c|d@0")
+        )
+
+        assertEquals(
+            mapOf(
+                ShortcutPins.Owner("com.a", 10L) to setOf("left"),
+                ShortcutPins.Owner("com.a", 11L) to setOf("right"),
+                ShortcutPins.Owner("com.b", 12L) to setOf("l"),
+                ShortcutPins.Owner("com.c", 0L) to setOf("d")
+            ),
+            ShortcutPins.wanted(items, appOverrides = overrides)
+        )
+    }
 }

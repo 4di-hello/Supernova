@@ -1,5 +1,7 @@
 package com.supernova.launcher.data
 
+import com.supernova.launcher.gesture.IconSwipe
+import com.supernova.launcher.gesture.SwipeDirection
 import android.content.Context
 import android.content.res.Resources
 import android.util.AtomicFile
@@ -628,17 +630,45 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    suspend fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) {
+    suspend fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) =
+        setSwipeAction(itemId, if (down) SwipeDirection.DOWN else SwipeDirection.UP, component, label)
+
+    suspend fun setSwipeAction(itemId: String, direction: SwipeDirection, component: String?, label: String?) {
         mutate { current ->
             current.copy(
                 items = current.items.map {
-                    when {
-                        it.id != itemId -> it
-                        down -> it.copy(swipeActionDown = component, swipeLabelDown = label)
-                        else -> it.copy(swipeAction = component, swipeLabel = label)
-                    }
+                    if (it.id == itemId) IconSwipe.withItemSwipe(it, direction, component, label) else it
                 }
             )
+        }
+    }
+
+    // An app's default swipe, which every copy of it on the home screen does
+    // where it has no swipe of its own (gesture/IconSwipe).
+    suspend fun setAppDefaultSwipe(appKey: String, direction: SwipeDirection, component: String?, label: String?) {
+        mutate { current ->
+            val updated = IconSwipe.withAppDefaultSwipe(
+                current.appOverrides[appKey] ?: AppOverride(), direction, component, label
+            )
+            val overrides = current.appOverrides.toMutableMap()
+            if (updated.isEmpty()) overrides.remove(appKey) else overrides[appKey] = updated
+            current.copy(appOverrides = overrides)
+        }
+    }
+
+    // Every icon, folder and app-default swipe, for the overview's Clear all.
+    suspend fun clearAllIconSwipes() {
+        mutate { current ->
+            val items = current.items.map {
+                it.copy(
+                    swipeAction = null, swipeLabel = null, swipeActionDown = null, swipeLabelDown = null,
+                    swipeActionLeft = null, swipeLabelLeft = null, swipeActionRight = null, swipeLabelRight = null
+                )
+            }
+            val overrides = current.appOverrides.mapValues { (_, ov) ->
+                SwipeDirection.entries.fold(ov) { acc, dir -> IconSwipe.withAppDefaultSwipe(acc, dir, null, null) }
+            }.filterValues { !it.isEmpty() }
+            current.copy(items = items, appOverrides = overrides)
         }
     }
 
@@ -1147,7 +1177,7 @@ class LauncherRepository(private val context: Context) {
                 prefs.remove(StoreKeys.retiredFolderSortAz)
             }
         }
-        ShortcutPins.repin(context, model.items, restoredPrefs)
+        ShortcutPins.repin(context, model.items, restoredPrefs, model.appOverrides)
         return snapshot
     }
 
