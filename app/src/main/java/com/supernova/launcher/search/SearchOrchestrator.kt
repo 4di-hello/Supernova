@@ -91,6 +91,7 @@ class SearchOrchestrator(
             SearchResult.Shortcut::class,
             SearchResult.Contact::class,
             SearchResult.Setting::class,
+            SearchResult.SystemSetting::class,
             SearchResult.Web::class,
             SearchResult.ProviderChips::class
         )

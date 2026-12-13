@@ -539,6 +539,9 @@ data class LauncherPrefs(
     // Supernova's own settings, from two letters typed on, open on the row
     // found. On by default.
     val searchSettings: Boolean = true,
+    // Android system settings screens (Wi-Fi, Bluetooth, Battery, etc.) from
+    // two letters typed on. On by default.
+    val searchSystemSettings: Boolean = true,
     val searchCalculator: Boolean = true,
     // Apps hidden from the drawer still turn up in search. Off by default.
     val searchHiddenApps: Boolean = false,

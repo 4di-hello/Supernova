@@ -328,6 +328,7 @@ object Pref {
     val searchContactCards = bool("search_contact_cards")
     val searchCards = bool("search_cards")
     val searchSettings = bool("search_settings")
+    val searchSystemSettings = bool("search_system_settings")
     val searchCalculator = bool("search_calculator")
     val searchHiddenApps = bool("search_hidden_apps")
     val searchHistory = bool("search_history")

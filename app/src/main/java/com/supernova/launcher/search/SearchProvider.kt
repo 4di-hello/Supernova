@@ -61,6 +61,14 @@ sealed class SearchResult {
         val section: String
     ) : SearchResult()
 
+    // An Android system settings screen (SystemSettingsSearchProvider), opened
+    // via a standard android.provider.Settings action.
+    data class SystemSetting(
+        val action: String,
+        val label: String,
+        val category: String
+    ) : SearchResult()
+
     data class Web(val query: String, val provider: WebEngine) : SearchResult()
     data class ProviderChips(val query: String) : SearchResult()
 

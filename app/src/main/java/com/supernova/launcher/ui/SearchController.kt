@@ -404,6 +404,9 @@ class SearchController(
             com.supernova.launcher.search.FolderSearchProvider(folderHits, folderIcon),
             com.supernova.launcher.search.PrivateSpaceSearchProvider(privateSpaceLabel, privateSpaceIcon),
             com.supernova.launcher.search.CardSearchProvider { viewModel.feedCards() },
+            com.supernova.launcher.search.SystemSettingsSearchProvider {
+                com.supernova.launcher.search.SystemSettingsSearchProvider.defaultEntries(context)
+            },
             WebSearchProvider(
                 provider = { com.supernova.launcher.search.WebEngine.of(viewModel.state.value.prefs) },
                 chips = { SearchChip.decode(viewModel.state.value.prefs.searchChips) }
@@ -448,6 +451,7 @@ class SearchController(
             com.supernova.launcher.search.CardSearchProvider.ID -> prefs.searchCards && hasCards
             ContactSearchProvider.ID -> prefs.searchContacts
             SettingsSearchProvider.ID -> prefs.searchSettings
+            com.supernova.launcher.search.SystemSettingsSearchProvider.ID -> prefs.searchSystemSettings
             else -> true
         }
     }
@@ -590,19 +594,11 @@ class SearchController(
             surface.dismiss()
         },
         onContactCall = { number ->
-            runLogged("dial contact") {
-                binding.root.context.startActivity(
-                    Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$number"))
-                )
-            }
+            dialContactNumber(binding.root.context, number)
             surface.dismiss()
         },
         onContactMessage = { number ->
-            runLogged("message contact") {
-                binding.root.context.startActivity(
-                    Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:$number"))
-                )
-            }
+            messageContactNumber(binding.root.context, number)
             surface.dismiss()
         },
         onChip = { chip, query ->
@@ -622,6 +618,10 @@ class SearchController(
         },
         onSetting = { setting ->
             SettingsSearchProvider.open(binding.root.context, setting)
+            surface.dismiss()
+        },
+        onSystemSetting = { setting ->
+            com.supernova.launcher.search.SystemSettingsSearchProvider.open(binding.root.context, setting)
             surface.dismiss()
         },
         onAppInfo = { app ->
@@ -858,5 +858,17 @@ class SearchController(
         const val RESULTS_FOOT_DP = 24f
         const val BAR_SHADOW_DP = 4f
         const val TOP_HIT_MIN_CHARS = 3
+    }
+}
+
+private fun dialContactNumber(context: android.content.Context, number: String) {
+    runLogged("dial contact") {
+        context.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$number")))
+    }
+}
+
+private fun messageContactNumber(context: android.content.Context, number: String) {
+    runLogged("message contact") {
+        context.startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:$number")))
     }
 }
