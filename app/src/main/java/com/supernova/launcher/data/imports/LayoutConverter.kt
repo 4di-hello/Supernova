@@ -228,7 +228,7 @@ internal object LayoutConverter {
             val start = LauncherItem(
                 id = phone.newId(), itemType = ItemType.APP, label = item.title, userSerial = item.userSerial
             )
-            return when (item.kind) {
+            val made = when (item.kind) {
                 // A folder keeps an icon only where it was given one.
                 ForeignKind.FOLDER ->
                     start.copy(itemType = ItemType.FOLDER, iconBase64 = item.icon?.let(phone.encodeIcon))
@@ -237,6 +237,14 @@ internal object LayoutConverter {
                 ForeignKind.APP_SHORTCUT -> appShortcut(item, start)
                 ForeignKind.INTENT -> intent(item, start)
             }
+            // A widget takes no swipe here.
+            val (up, down) = item.swipes?.takeIf { item.kind != ForeignKind.WIDGET } ?: return made
+            val swipeUp = ForeignSwipes.target(up, item.userSerial, phone.activityFor)
+            val swipeDown = ForeignSwipes.target(down, item.userSerial, phone.activityFor)
+            return made?.copy(
+                swipeAction = swipeUp?.action, swipeLabel = swipeUp?.label,
+                swipeActionDown = swipeDown?.action, swipeLabelDown = swipeDown?.label
+            )
         }
 
         private fun widget(item: ForeignItem, start: LauncherItem): LauncherItem? {
@@ -295,7 +303,7 @@ internal object LayoutConverter {
     // The launcher's own settings screen is named after it, so by its ending.
     // Its page jump keeps its 0-based page; one with no page goes to the
     // home page, as it does there.
-    private fun ownAction(name: String, page: String?): String? {
+    internal fun ownAction(name: String, page: String?): String? {
         if (name == GOTO_SCREEN) {
             val index = page?.toIntOrNull()?.coerceAtLeast(0)
             return if (index == null) {

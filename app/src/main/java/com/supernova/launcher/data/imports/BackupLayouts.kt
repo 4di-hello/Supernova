@@ -130,7 +130,9 @@ private object FavoritesLayout {
                 shortcutId = intent?.extras?.get(SHORTCUT_ID),
                 widgetProvider = row.text("appWidgetProvider"),
                 userSerial = BackupLayouts.userSerial(row.long("profileId")),
-                icon = row.blob("icon")
+                icon = row.blob("icon"),
+                swipes = (row.text("flingUpIntent") to row.text("flingDownIntent"))
+                    .takeIf { (up, down) -> up != null || down != null }
             )
         }
     }
