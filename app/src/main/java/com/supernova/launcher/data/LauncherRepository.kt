@@ -1079,7 +1079,8 @@ class LauncherRepository(private val context: Context) {
         snapshotFirst: Boolean = true,
         preview: Boolean = false
     ): ImportResult {
-        val migrated = ModelMigrations.migrate(payload.model)
+        val safePayload = BackupSanitizer.sanitize(payload, context.packageName)
+        val migrated = ModelMigrations.migrate(safePayload.model)
 
         // Apps that vanished since the backup would render as dead icons.
         val missing = migrated.items.filter { item ->
@@ -1094,10 +1095,12 @@ class LauncherRepository(private val context: Context) {
             migrated.copy(items = NestedFolders.withEmptyFoldersRemoved(kept)),
             widgetBound
         )
-        val restoredPrefs = if (widgetBound(payload.prefs.searchBarWidgetId, payload.prefs.searchBarWidgetProvider)) {
-            payload.prefs
+        val restoredPrefs = if (
+            widgetBound(safePayload.prefs.searchBarWidgetId, safePayload.prefs.searchBarWidgetProvider)
+        ) {
+            safePayload.prefs
         } else {
-            payload.prefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
+            safePayload.prefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
         }
 
         if (!preview) applyRestore(validated, restoredPrefs, snapshotFirst)
@@ -1106,7 +1109,7 @@ class LauncherRepository(private val context: Context) {
             restored = validated.items.size,
             droppedMissingApps = missing.size,
             widgetsNeedingRebind = RestoredWidgets.needingRebind(validated) +
-                if (payload.prefs.searchBarWidgetId != 0 && restoredPrefs.searchBarWidgetId == 0) 1 else 0
+                if (safePayload.prefs.searchBarWidgetId != 0 && restoredPrefs.searchBarWidgetId == 0) 1 else 0
         )
     }
 

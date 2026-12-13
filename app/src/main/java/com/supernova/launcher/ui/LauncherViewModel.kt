@@ -483,7 +483,9 @@ class LauncherViewModel(
         // icon. The first-frame icons are cache hits here.
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
-        privateSpaceFlow.value = catalog.privateSpace()
+        val space = catalog.privateSpace()
+        if (space?.locked == true) catalog.evictProfile(space.userSerial)
+        privateSpaceFlow.value = space
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
@@ -603,7 +605,9 @@ class LauncherViewModel(
         iconsStale = false
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
-        privateSpaceFlow.value = catalog.privateSpace()
+        val space = catalog.privateSpace()
+        if (space?.locked == true) catalog.evictProfile(space.userSerial)
+        privateSpaceFlow.value = space
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
@@ -1361,7 +1365,10 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
-    fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
+    fun noteLaunch(app: LaunchableApp) {
+        if (app.privateSpace || isPrivateSerial(app.userSerial)) return
+        persist { preferences.recordLaunch(hiddenKey(app)) }
+    }
 
     fun personalApps(): List<LaunchableApp> = visibleApps().filterNot { it.work }
 
@@ -1836,8 +1843,9 @@ class LauncherViewModel(
                 LayoutConverter.Phone(
                     activityFor = catalog::launchActivity,
                     encodeIcon = { bytes ->
-                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                            ?.let(com.supernova.launcher.data.GalleryIconCodec::encode)
+                        com.supernova.launcher.security.SafeBitmapDecode.decodeBytes(
+                            bytes, com.supernova.launcher.data.GalleryIconCodec.ICON_SIZE
+                        )?.let(com.supernova.launcher.data.GalleryIconCodec::encode)
                     },
                     widgetName = ::widgetName,
                     installed = ::isInstalled,

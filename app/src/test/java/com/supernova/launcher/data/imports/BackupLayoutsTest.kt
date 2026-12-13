@@ -73,7 +73,22 @@ class BackupLayoutsTest {
         assertTrue(PrefsXml.parse("<manifest><string name=\"a\">b</string></manifest>").isEmpty())
         val declared = "<!DOCTYPE map [<!ENTITY x \"y\">]><map><string name=\"a\">&x;</string></map>"
         assertTrue(PrefsXml.parse(declared).isEmpty())
+        val spaced = "<!\t DOCTYPE map [<!\n ENTITY x \"y\">]><map><string name=\"a\">&x;</string></map>"
+        assertTrue(PrefsXml.parse(spaced).isEmpty())
         assertTrue(PrefsXml.parse("not xml at all").isEmpty())
+    }
+
+    @Test
+    fun archiveBudgetStopsCumulativeOverflowAcrossEntries() {
+        val budget = BackupFiles.ArchiveBudget(limit = 100L)
+        val first = ByteArray(60) { 1 }
+        val second = ByteArray(50) { 2 }
+        BackupFiles.copy(first.inputStream(), ByteArrayOutputStream(), limit = 100L, budget = budget)
+        assertEquals(60L, budget.used)
+        val failed = runCatching {
+            BackupFiles.copy(second.inputStream(), ByteArrayOutputStream(), limit = 100L, budget = budget)
+        }.exceptionOrNull()
+        assertTrue(failed is UnreadableBackupException)
     }
 
     // --- Protocol buffers

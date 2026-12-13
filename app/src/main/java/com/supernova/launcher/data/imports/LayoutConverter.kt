@@ -283,9 +283,13 @@ internal object LayoutConverter {
                 // An app's own entry, kept as an intent.
                 intent.action == ACTION_MAIN && CATEGORY_LAUNCHER in intent.categories && intent.component != null ->
                     app(item, start)
-                else -> start.copy(
-                    itemType = ItemType.SHORTCUT, intentUri = intent.uri, iconBase64 = item.icon?.let(phone.encodeIcon)
-                )
+                else -> com.supernova.launcher.security.SafeIntent.sanitizeImportedUri(intent.uri)?.let { cleanUri ->
+                    start.copy(
+                        itemType = ItemType.SHORTCUT,
+                        intentUri = cleanUri,
+                        iconBase64 = item.icon?.let(phone.encodeIcon)
+                    )
+                }
             }
         }
     }

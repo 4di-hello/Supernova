@@ -51,7 +51,8 @@ internal object BackupFiles {
         val dir = File(context.cacheDir, "backup-import-${System.nanoTime()}")
         try {
             check(dir.mkdirs()) { "can't make room to read the file" }
-            val parts = Parts(dir)
+            val budget = ArchiveBudget(TOTAL_UNCOMPRESSED_LIMIT)
+            val parts = Parts(dir, budget)
             ZipInputStream(stream).use { zip ->
                 generateSequence { zip.nextEntry }.forEachIndexed { index, entry ->
                     if (index >= ENTRY_LIMIT) throw UnreadableBackupException(R.string.import_too_many_files)
@@ -59,7 +60,10 @@ internal object BackupFiles {
                 }
             }
             val tables = LinkedHashMap<String, List<Row>>()
-            parts.databases.forEach { file -> tables(file).forEach { (name, rows) -> tables.putIfAbsent(name, rows) } }
+            val blobBudget = ArchiveBudget(TOTAL_BLOB_LIMIT)
+            parts.databases.forEach { file ->
+                tables(file, blobBudget).forEach { (name, rows) -> tables.putIfAbsent(name, rows) }
+            }
             return BackupContents(tables, parts.prefs, parts.info, parts.settings)
         } finally {
             dir.listFiles()?.forEach { it.delete() }
@@ -68,11 +72,13 @@ internal object BackupFiles {
     }
 
     // What is kept of an archive as its entries go by.
-    private class Parts(private val dir: File) {
+    private class Parts(private val dir: File, private val budget: ArchiveBudget) {
         val databases = ArrayList<File>()
         val prefs = LinkedHashMap<String, String>()
         var info: ByteArray? = null
         var settings: ByteArray? = null
+        private var xmlFiles = 0
+        private var xmlBytes = 0L
 
         fun take(name: String, stream: InputStream) {
             when {
@@ -80,61 +86,100 @@ internal object BackupFiles {
                 // preferences kept as tables, just that.
                 (name.endsWith(".db") || name == PREFS_DATABASE) && databases.size < DATABASE_COUNT -> {
                     val file = File(dir, "layout-${databases.size}.db")
-                    file.outputStream().use { copy(stream, it, DATABASE_LIMIT) }
+                    file.outputStream().use { copy(stream, it, DATABASE_LIMIT, budget) }
                     databases += file
                 }
-                name.endsWith(".xml") -> prefs += PrefsXml.parse(bytes(stream, SMALL_LIMIT).toString(Charsets.UTF_8))
-                name == "info.pb" -> info = bytes(stream, SMALL_LIMIT)
-                name.endsWith(".preferences_pb") -> settings = bytes(stream, SMALL_LIMIT)
+                name.endsWith(".xml") && xmlFiles < XML_COUNT_LIMIT -> takeXml(stream)
+                name == "info.pb" -> info = bytes(stream, SMALL_LIMIT, budget)
+                name.endsWith(".preferences_pb") -> settings = bytes(stream, SMALL_LIMIT, budget)
+            }
+        }
+
+        private fun takeXml(stream: InputStream) {
+            val remaining = (XML_TOTAL_LIMIT - xmlBytes).coerceAtLeast(0L)
+            val data = bytes(stream, minOf(SMALL_LIMIT, remaining), budget)
+            xmlFiles++
+            xmlBytes += data.size
+            for ((k, v) in PrefsXml.parse(data.toString(Charsets.UTF_8))) {
+                if (prefs.size >= PREF_KEY_LIMIT) break
+                prefs[k] = v
             }
         }
     }
 
     // Every layout table of the database, by lowercase name; none for a
     // file that is no database.
-    private fun tables(file: File): Map<String, List<Row>> = runCatching {
+    private fun tables(file: File, blobBudget: ArchiveBudget): Map<String, List<Row>> = runCatching {
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
             val names = db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'", null).use { cursor ->
                 generateSequence { if (cursor.moveToNext()) cursor.getString(0) else null }.toList()
             }
             names.filter { it.lowercase() in BackupLayouts.TABLES }.associate { name ->
                 val quoted = name.replace("\"", "\"\"")
-                name.lowercase() to db.rawQuery("SELECT * FROM \"$quoted\" LIMIT $ROW_LIMIT", null).use(::rows)
+                name.lowercase() to db.rawQuery("SELECT * FROM \"$quoted\" LIMIT $ROW_LIMIT", null).use { cursor ->
+                    rows(cursor, blobBudget)
+                }
             }
         }
     }.getOrDefault(emptyMap())
 
-    private fun rows(cursor: Cursor): List<Row> {
+    private fun rows(cursor: Cursor, blobBudget: ArchiveBudget): List<Row> {
         val columns = cursor.columnNames
         val out = ArrayList<Row>(cursor.count)
         while (cursor.moveToNext()) {
             val values = HashMap<String, Any?>(columns.size)
             columns.forEachIndexed { index, column ->
-                values[column] = when (cursor.getType(index)) {
-                    Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
-                    Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
-                    Cursor.FIELD_TYPE_STRING -> cursor.getString(index)
-                    Cursor.FIELD_TYPE_BLOB -> cursor.getBlob(index)
-                    else -> null
-                }
+                values[column] = readCell(cursor, index, blobBudget)
             }
             out += Row(values)
         }
         return out
     }
 
-    private fun bytes(stream: InputStream, limit: Long): ByteArray =
-        ByteArrayOutputStream().also { copy(stream, it, limit) }.toByteArray()
+    private fun readCell(cursor: Cursor, index: Int, blobBudget: ArchiveBudget): Any? = when (cursor.getType(index)) {
+        Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
+        Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
+        Cursor.FIELD_TYPE_STRING -> cursor.getString(index)
+        Cursor.FIELD_TYPE_BLOB -> boundedBlob(cursor.getBlob(index), blobBudget)
+        else -> null
+    }
 
-    private fun copy(from: InputStream, to: java.io.OutputStream, limit: Long) {
+    private fun boundedBlob(raw: ByteArray?, blobBudget: ArchiveBudget): ByteArray? {
+        if (raw == null || raw.size > ROW_BLOB_LIMIT) return null
+        return if (blobBudget.tryConsume(raw.size.toLong())) raw else null
+    }
+
+    private fun bytes(stream: InputStream, limit: Long, budget: ArchiveBudget? = null): ByteArray =
+        ByteArrayOutputStream().also { copy(stream, it, limit, budget) }.toByteArray()
+
+    internal fun copy(
+        from: InputStream,
+        to: java.io.OutputStream,
+        limit: Long,
+        budget: ArchiveBudget? = null
+    ) {
         val buffer = ByteArray(BUFFER)
         var total = 0L
         while (true) {
             val count = from.read(buffer)
             if (count < 0) return
             total += count
-            if (total > limit) throw UnreadableBackupException(R.string.import_too_big)
+            val exceeded = total > limit || (budget != null && !budget.tryConsume(count.toLong()))
+            if (exceeded) throw UnreadableBackupException(R.string.import_too_big)
             to.write(buffer, 0, count)
+        }
+    }
+
+    // Cumulative byte tracker shared across entries or BLOB columns to stop
+    // multi-entry zip bombs and database BLOB memory exhaustion.
+    internal class ArchiveBudget(val limit: Long) {
+        var used: Long = 0L
+            private set
+
+        fun tryConsume(bytes: Long): Boolean {
+            if (bytes < 0L || used + bytes > limit) return false
+            used += bytes
+            return true
         }
     }
 
@@ -143,8 +188,14 @@ internal object BackupFiles {
     private const val PREFS_DATABASE = "preferences"
     private const val BUFFER = 64 * 1024
     private const val OWN_LIMIT = 64L * 1024 * 1024
+    private const val TOTAL_UNCOMPRESSED_LIMIT = 64L * 1024 * 1024
     private const val DATABASE_LIMIT = 64L * 1024 * 1024
-    private const val SMALL_LIMIT = 8L * 1024 * 1024
+    private const val SMALL_LIMIT = 4L * 1024 * 1024
+    private const val XML_TOTAL_LIMIT = 4L * 1024 * 1024
+    private const val XML_COUNT_LIMIT = 32
+    private const val PREF_KEY_LIMIT = 20_000
+    private const val ROW_BLOB_LIMIT = 512 * 1024
+    private const val TOTAL_BLOB_LIMIT = 16L * 1024 * 1024
     private const val DATABASE_COUNT = 6
     private const val ENTRY_LIMIT = 20_000
     private const val ROW_LIMIT = 10_000

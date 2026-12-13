@@ -150,6 +150,7 @@ class ShortcutPlacer(
         // Legacy result: an intent to fire plus a name and an optional icon.
         @Suppress("DEPRECATION")
         val shortcutIntent = data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT)
+            ?.let { com.supernova.launcher.security.SafeIntent.sanitizeLegacyShortcut(activity, it) }
             ?: return unusable()
         val name = data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME).orEmpty()
         addIntentItem(

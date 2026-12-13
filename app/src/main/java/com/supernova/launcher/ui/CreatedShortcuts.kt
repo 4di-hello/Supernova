@@ -27,7 +27,7 @@ object CreatedShortcuts {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         val pin = runCatching { launcherApps?.getPinItemRequest(data) }.getOrNull()
             ?.takeIf { it.isValid && it.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT }
-        return if (pin != null) pinned(context, pin) else legacy(data)
+        return if (pin != null) pinned(context, pin) else legacy(context, data)
     }
 
     private fun pinned(context: Context, pin: LauncherApps.PinItemRequest): CreatedShortcut? {
@@ -40,11 +40,12 @@ object CreatedShortcuts {
         return CreatedShortcut.Pinned("${shortcut.`package`}|${shortcut.id}@$serial", label)
     }
 
-    private fun legacy(data: Intent): CreatedShortcut? {
+    private fun legacy(context: Context, data: Intent): CreatedShortcut? {
         @Suppress("DEPRECATION")
-        val intent = data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT) ?: return null
+        val safe = data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT)
+            ?.let { com.supernova.launcher.security.SafeIntent.sanitizeLegacyShortcut(context, it) }
         val label = data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME).orEmpty()
-        return CreatedShortcut.Legacy(intent.toUri(Intent.URI_INTENT_SCHEME), label)
+        return safe?.let { CreatedShortcut.Legacy(it.toUri(Intent.URI_INTENT_SCHEME), label) }
     }
 
     // Whether a stored icon-swipe target is an intent URI (see Legacy).

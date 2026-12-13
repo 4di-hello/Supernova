@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import com.supernova.launcher.data.isPrivateProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -125,7 +126,10 @@ class SupernovaNotificationListener : NotificationListenerService() {
         val candidates = active.map { candidateOf(it, ranking, scratch) }
         val counted = BadgeCounting.badged(candidates).toHashSet()
         val badged = active.filterIndexed { index, _ -> candidates[index] in counted }
-        seen = active.mapIndexed { index, sbn ->
+        val launcherApps = getSystemService(android.content.pm.LauncherApps::class.java)
+        seen = active.mapIndexedNotNull { index, sbn ->
+            val isPrivate = launcherApps?.isPrivateProfile(sbn.user) == true
+            if (isPrivate) return@mapIndexedNotNull null
             val ranked = ranking?.getRanking(sbn.key, scratch) == true
             BadgeReport.Seen(
                 packageName = sbn.packageName,
@@ -266,11 +270,14 @@ class SupernovaNotificationListener : NotificationListenerService() {
 
         // Why each app's notifications badge or not, for the crash log.
         fun report(context: Context): String = BadgeReport.format(
-            enabled = isEnabled(context),
-            connected = connected,
-            systemBadging = Settings.Secure.getInt(context.contentResolver, "notification_badging", -1),
-            refreshedAgoMs = if (refreshedAt == 0L) -1 else android.os.SystemClock.elapsedRealtime() - refreshedAt,
-            seen = seen
+            BadgeReport.Snapshot(
+                enabled = isEnabled(context),
+                connected = connected,
+                systemBadging = Settings.Secure.getInt(context.contentResolver, "notification_badging", -1),
+                refreshedAgoMs = if (refreshedAt == 0L) -1 else android.os.SystemClock.elapsedRealtime() - refreshedAt,
+                seen = seen,
+                ownPackageName = context.packageName
+            )
         )
 
         // One for the process: the system may rebind the service.

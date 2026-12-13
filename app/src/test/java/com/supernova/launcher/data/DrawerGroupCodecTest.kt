@@ -193,4 +193,21 @@ class DrawerGroupCodecTest {
         assertTrue(group.encode().endsWith("|#0123456789ab"))
         assertFalse(DrawerGroup.decode(group.encode())!!.hideLabel)
     }
+
+    @Test
+    fun roundTripsNamesContainingPipesPercentsAndLeadingTilde() {
+        listOf("Work | Home", "100% Focus", "~Drafts", "~A | B %7C %25").forEach { specialName ->
+            val group = DrawerGroup(
+                name = specialName,
+                members = setOf("0/com.a/com.a.Main"),
+                order = 2,
+                type = DrawerGroupType.FOLDER,
+                smart = false,
+                keepInMain = true,
+                id = DrawerGroup.newId(),
+                hideLabel = true
+            )
+            assertEquals(group, DrawerGroup.decode(group.encode()))
+        }
+    }
 }

@@ -2037,12 +2037,8 @@ class SettingsActivity : AppCompatActivity() {
         lifecycleScope.launch {
             runLogged("share backup") {
                 val payload = viewModel.exportBackup()
-                val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
-                val file = java.io.File(dir, "backup-${System.currentTimeMillis()}.json")
-                file.writeText(payload)
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this@SettingsActivity, "$packageName.fileprovider", file
-                )
+                val file = com.supernova.launcher.security.ShareStaging.stageBackup(cacheDir, payload)
+                val uri = com.supernova.launcher.security.ShareStaging.uriFor(this@SettingsActivity, file)
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("application/json")
                     .putExtra(Intent.EXTRA_STREAM, uri)
@@ -2082,6 +2078,7 @@ class SettingsActivity : AppCompatActivity() {
             .setPositiveButton(R.string.crash_log_share_button) { _, _ -> shareCrashLog() }
             .setNeutralButton(R.string.crash_log_clear) { _, _ ->
                 SupernovaApp.crashLog(this).delete()
+                com.supernova.launcher.security.ShareStaging.clearCrashLogs(cacheDir)
                 render()
             }
             .setNegativeButton(R.string.cancel, null)
@@ -2095,10 +2092,11 @@ class SettingsActivity : AppCompatActivity() {
             val header = "Supernova ${SupernovaApp.versionLabel(this)}\n" +
                 "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
                 "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n"
-            val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
-            val file = java.io.File(dir, "supernova-crash-log.txt")
-            file.writeText(header + SupernovaApp.crashLog(this).readText())
-            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val file = com.supernova.launcher.security.ShareStaging.stageCrashLog(
+                cacheDir,
+                header + SupernovaApp.crashLog(this).readText()
+            )
+            val uri = com.supernova.launcher.security.ShareStaging.uriFor(this, file)
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_STREAM, uri)

@@ -3005,34 +3005,26 @@ class LauncherActivity :
 
     @SuppressLint("WrongConstant", "PrivateApi")
     private fun expandNotificationShade() {
-        val statusBarService = getSystemService("statusbar") ?: return
-        val statusBarManagerClass = runCatching {
-            Class.forName("android.app.StatusBarManager")
-        }.getOrElse { error ->
-            Log.w("Supernova", "Unable to resolve StatusBarManager", error)
-            return
+        val statusBarService = getSystemService("statusbar")
+        val statusBarManagerClass = statusBarService?.let {
+            runCatching { Class.forName("android.app.StatusBarManager") }.getOrNull()
         }
-
-        val candidateMethods = listOf("expandNotificationsPanel", "expand")
-        var lastError: Throwable? = null
-
-        for (methodName in candidateMethods) {
-            val method = runCatching {
-                statusBarManagerClass.getMethod(methodName)
-            }.getOrNull() ?: runCatching {
-                statusBarManagerClass.getDeclaredMethod(methodName).apply { isAccessible = true }
-            }.getOrNull()
-
-            if (method != null) {
-                val result = runCatching { method.invoke(statusBarService) }
-                if (result.isSuccess) {
+        if (statusBarService != null && statusBarManagerClass != null) {
+            val candidateMethods = listOf("expandNotificationsPanel", "expand")
+            for (methodName in candidateMethods) {
+                val method = runCatching {
+                    statusBarManagerClass.getMethod(methodName)
+                }.getOrNull() ?: runCatching {
+                    statusBarManagerClass.getDeclaredMethod(methodName).apply { isAccessible = true }
+                }.getOrNull()
+                if (method != null && runCatching { method.invoke(statusBarService) }.isSuccess) {
                     return
                 }
-                lastError = result.exceptionOrNull()
             }
         }
-
-        Log.w("Supernova", "Unable to expand notification shade from launcher", lastError)
+        if (!SupernovaAccessibilityService.showNotifications()) {
+            Log.w("Supernova", "Unable to expand notification shade from launcher")
+        }
     }
 
     private fun hideDrawer(instant: Boolean = false) {
@@ -3487,12 +3479,11 @@ class LauncherActivity :
     // Fires an arbitrary intent stored on an item (an activity chosen from the
     // picker, or a legacy created shortcut). Reuses the app-launch reveal.
     private fun launchIntentUri(uri: String, anchor: View?) {
-        val intent = runLogged("read intent item") { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME) }.getOrNull()
+        val intent = com.supernova.launcher.security.SafeIntent.parseForLaunch(this, uri)
         if (intent == null) {
             Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
             return
         }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // A Direct dial shortcut places the call itself, which needs the
         // phone permission; ask once, then call (or dial, when refused).
         if (intent.action == Intent.ACTION_CALL &&

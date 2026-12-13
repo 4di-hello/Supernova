@@ -2,12 +2,12 @@ package com.supernova.launcher.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
 import android.util.Base64
+import androidx.core.graphics.scale
 import com.supernova.launcher.runLogged
 import java.io.ByteArrayOutputStream
 
@@ -67,10 +67,18 @@ object GalleryIconCodec {
 
     private fun drawableToBitmap(drawable: android.graphics.drawable.Drawable): Bitmap? {
         (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { bmp ->
-            return bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, false)
+            val (w, h) = com.supernova.launcher.security.SafeBitmapDecode.boundedDrawableSize(
+                bmp.width, bmp.height, ICON_SIZE, com.supernova.launcher.security.SafeBitmapDecode.MAX_DIMENSION
+            )
+            return if (w == bmp.width && h == bmp.height) {
+                bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, false)
+            } else {
+                bmp.scale(w, h)
+            }
         }
-        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: ICON_SIZE
-        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: ICON_SIZE
+        val (w, h) = com.supernova.launcher.security.SafeBitmapDecode.boundedDrawableSize(
+            drawable.intrinsicWidth, drawable.intrinsicHeight, ICON_SIZE, ICON_SIZE
+        )
         return runLogged("encode picture") {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
@@ -80,10 +88,8 @@ object GalleryIconCodec {
         }.getOrNull()
     }
 
-    fun decode(base64: String): Bitmap? = runLogged("decode stored picture") {
-        val bytes = Base64.decode(base64, Base64.DEFAULT)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    }.getOrNull()
+    fun decode(base64: String): Bitmap? =
+        com.supernova.launcher.security.SafeBitmapDecode.decodeBase64(base64, ICON_SIZE)
 
     private fun encodeAt(source: Bitmap, size: Int): String {
         val cropped = centerCrop(source, size)

@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- Never upload launcher layouts, hidden apps, or custom shortcuts to cloud backup. -->
     <cloud-backup>
-        <include domain="file" path="datastore/supernova_store.preferences_pb" />
+        <exclude domain="file" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="root" path="." />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="datastore/supernova_store.preferences_pb" />

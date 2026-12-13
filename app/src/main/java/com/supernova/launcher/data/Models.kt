@@ -700,7 +700,9 @@ data class DrawerGroup(
     // its id, so groups stored before ids keep the identity tabs hold them by.
     // "hide" comes last for a folder whose label is hidden, always after an id.
     fun encode(): String {
-        val base = "$name|${members.joinToString(",")}|$order|${type.name}|${if (smart) SMART_MARKER else ""}"
+        val safeName = encodeField(name)
+        val safeId = encodeField(id)
+        val base = "$safeName|${members.joinToString(",")}|$order|${type.name}|${if (smart) SMART_MARKER else ""}"
         val keep = when (keepInMain) {
             null -> ""
             true -> KEEP_MARKER
@@ -709,9 +711,9 @@ data class DrawerGroup(
         val raw = if (iconRaw) RAW_MARKER else ""
         val icon = "${iconPack.orEmpty()}|${iconName.orEmpty()}|$raw|${iconBase64.orEmpty()}"
         return when {
-            hideLabel -> "$base|$keep|$icon|$id|$HIDE_MARKER"
+            hideLabel -> "$base|$keep|$icon|$safeId|$HIDE_MARKER"
             // An id other than the name follows the segments before it.
-            id != name -> "$base|$keep|$icon|$id"
+            id != name -> "$base|$keep|$icon|$safeId"
             hasCustomIcon -> "$base|$keep|$icon"
             keepInMain == null -> base
             else -> "$base|$keep"
@@ -732,6 +734,7 @@ data class DrawerGroup(
         private const val RAW_MARKER = "raw"
         private const val HIDE_MARKER = "hide"
         private const val ID_PREFIX = "#"
+        private const val ESCAPED = '~'
 
         // A fresh id: "#" and 12 random hex digits, never a ',' or
         // '|'. A group named exactly that from before ids is not a concern.
@@ -740,9 +743,22 @@ data class DrawerGroup(
 
         private const val ID_LENGTH = 12
 
+        // '|' separates fields; values containing '|', '%', or leading '~' are
+        // stored behind '~' using percent-encoding, while ordinary names stay
+        // byte-for-byte compatible with older builds.
+        private fun encodeField(value: String): String =
+            if (value.any { it == '|' || it == '%' } || value.startsWith(ESCAPED)) {
+                ESCAPED + value.replace("%", "%25").replace("|", "%7C")
+            } else {
+                value
+            }
+
+        private fun decodeField(value: String): String =
+            if (value.startsWith(ESCAPED)) value.substring(1).replace("%7C", "|").replace("%25", "%") else value
+
         fun decode(raw: String): DrawerGroup? {
             val parts = raw.split('|')
-            val name = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return null
+            val name = parts.getOrNull(0)?.let(::decodeField)?.takeIf { it.isNotBlank() } ?: return null
             val members = parts.getOrNull(1).orEmpty()
                 .split(',')
                 .filter { it.isNotBlank() }
@@ -761,7 +777,7 @@ data class DrawerGroup(
                 iconName = parts.getOrNull(ICON_NAME_FIELD)?.ifEmpty { null },
                 iconBase64 = parts.getOrNull(ICON_PHOTO_FIELD)?.ifEmpty { null },
                 iconRaw = parts.getOrNull(ICON_RAW_FIELD) == RAW_MARKER,
-                id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name,
+                id = parts.getOrNull(ID_FIELD)?.let(::decodeField)?.takeIf { it.isNotBlank() } ?: name,
                 hideLabel = parts.getOrNull(HIDE_LABEL_FIELD) == HIDE_MARKER
             )
         }

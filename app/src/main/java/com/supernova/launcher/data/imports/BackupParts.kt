@@ -38,7 +38,11 @@ internal object PrefsXml {
 
     // Such a file never declares a document type; one that does is not a
     // preferences file, and its entities are not worth expanding.
-    private val DECLARATIONS = listOf("<!DOCTYPE", "<!ENTITY")
+    private val DECLARATION_PATTERN = Regex("<!\\s*(DOCTYPE|ENTITY)", RegexOption.IGNORE_CASE)
+    private const val FEATURE_DISALLOW_DOCTYPE = "http://apache.org/xml/features/disallow-doctype-decl"
+    private const val FEATURE_EXTERNAL_GENERAL = "http://xml.org/sax/features/external-general-entities"
+    private const val FEATURE_EXTERNAL_PARAM = "http://xml.org/sax/features/external-parameter-entities"
+    private const val FEATURE_LOAD_EXTERNAL_DTD = "http://apache.org/xml/features/nonvalidating/load-external-dtd"
 
     fun parse(xml: String): Map<String, String> {
         val root = document(xml)?.documentElement?.takeIf { it.tagName == "map" }
@@ -54,14 +58,21 @@ internal object PrefsXml {
     }
 
     private fun document(xml: String): Document? {
-        val declares = DECLARATIONS.any { xml.contains(it, ignoreCase = true) }
-        return if (declares) {
-            null
-        } else {
-            runCatching {
-                DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
-            }.getOrNull()
-        }
+        if (DECLARATION_PATTERN.containsMatchIn(xml)) return null
+        return runCatching {
+            val factory = hardenedFactory()
+            factory.newDocumentBuilder().parse(xml.byteInputStream())
+        }.getOrNull()
+    }
+
+    private fun hardenedFactory(): DocumentBuilderFactory = DocumentBuilderFactory.newInstance().apply {
+        runCatching { setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+        runCatching { setFeature(FEATURE_DISALLOW_DOCTYPE, true) }
+        runCatching { setFeature(FEATURE_EXTERNAL_GENERAL, false) }
+        runCatching { setFeature(FEATURE_EXTERNAL_PARAM, false) }
+        runCatching { setFeature(FEATURE_LOAD_EXTERNAL_DTD, false) }
+        runCatching { isXIncludeAware = false }
+        isExpandEntityReferences = false
     }
 
     private fun elements(parent: Element): List<Element> {

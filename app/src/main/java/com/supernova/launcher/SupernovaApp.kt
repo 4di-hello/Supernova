@@ -22,6 +22,9 @@ class SupernovaApp : Application() {
         com.supernova.launcher.data.StoreRecovery.install(this)
         applyStoredTheme()
         AppLanguage.install(this)
+        Thread({ com.supernova.launcher.security.ShareStaging.pruneStale(cacheDir) }, "share-prune")
+            .apply { isDaemon = true }
+            .start()
     }
 
     // Android 12 and older: the app's strings in the language picked in

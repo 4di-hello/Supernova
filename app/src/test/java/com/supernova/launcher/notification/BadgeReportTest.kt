@@ -32,23 +32,31 @@ class BadgeReportTest {
     @Test
     fun namesWhyEachAppsNotificationsDontBadge() {
         val report = BadgeReport.format(
-            enabled = true,
-            connected = true,
-            systemBadging = 1,
-            refreshedAgoMs = 3000,
-            seen = listOf(
-                seen("a.self", counted = true),
-                seen("b.chat", counted = false, canShowBadge = false),
-                seen("b.chat", counted = false, canShowBadge = false),
-                seen("c.music", counted = false, ongoing = true)
+            BadgeReport.Snapshot(
+                enabled = true,
+                connected = true,
+                systemBadging = 1,
+                refreshedAgoMs = 3000,
+                seen = listOf(
+                    seen("a.self", counted = true),
+                    seen("b.chat", counted = false, canShowBadge = false),
+                    seen("b.chat", counted = false, canShowBadge = false),
+                    seen("c.music", counted = false, ongoing = true)
+                ),
+                ownPackageName = "a.self"
             )
         )
         assertTrue(
             report.startsWith("access on, listener connected, system badging on, last read 3s ago, 4 notifications")
         )
         assertTrue(report.contains("0/a.self: 1 seen, 1 badged\n"))
-        assertTrue(report.contains("0/b.chat: 2 seen, 0 badged (system says no badge 2)"))
-        assertTrue(report.contains("0/c.music: 1 seen, 0 badged (ongoing, no channel 1)"))
+        assertTrue(!report.contains("b.chat"))
+        assertTrue(!report.contains("c.music"))
+        val chatHash = BadgeReport.anonymizePackage("b.chat", "a.self")
+        val musicHash = BadgeReport.anonymizePackage("c.music", "a.self")
+        assertTrue(chatHash.startsWith("app#"))
+        assertTrue(report.contains("0/$chatHash: 2 seen, 0 badged (system says no badge 2)"))
+        assertTrue(report.contains("0/$musicHash: 1 seen, 0 badged (ongoing, no channel 1)"))
     }
 
     @Test
