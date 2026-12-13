@@ -1096,7 +1096,7 @@ class LauncherRepository(private val context: Context) {
         snapshotFirst: Boolean = true,
         preview: Boolean = false
     ): ImportResult {
-        val migrated = ModelMigrations.migrate(payload.model)
+        val migrated = ImportLimits.bounded(ModelMigrations.migrate(payload.model))
 
         // Apps that vanished since the backup would render as dead icons.
         val missing = migrated.items.filter { item ->
