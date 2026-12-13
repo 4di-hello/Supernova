@@ -127,6 +127,16 @@ class StoredIntentsTest {
     }
 
     @Test
+    fun theSystemsCallPlacerIsRefusedWhenNamedButNotWhenResolved() {
+        val telecom = "com.android.server.telecom"
+
+        assertTrue(StoredIntents.namesCallPlacer(telecom, null))
+        assertTrue(StoredIntents.namesCallPlacer(null, telecom))
+        assertFalse(StoredIntents.namesCallPlacer(null, null))
+        assertFalse(StoredIntents.namesCallPlacer("com.google.android.dialer", "com.google.android.dialer"))
+    }
+
+    @Test
     fun anEscapedActionIsReadAsTheIntentReadsIt() {
         // Intent.parseUri decodes %-escapes; a gesture binding escapes '%' once more.
         listOf(

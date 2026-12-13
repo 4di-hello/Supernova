@@ -29,7 +29,11 @@ object StoredIntents {
 
     private fun allowed(context: Context, intent: Intent): Boolean {
         val own = context.packageName
-        if (ownsAuthority(intent.data?.authority, own)) return false
+        if (ownsAuthority(intent.data?.authority, own) ||
+            namesCallPlacer(intent.component?.packageName, intent.`package`)
+        ) {
+            return false
+        }
         val resolved = runCatching { intent.resolveActivityInfo(context.packageManager, 0) }.getOrNull()
         val target = resolved?.packageName ?: intent.component?.packageName ?: intent.`package`
         return !refuses(target, resolved?.exported, own)
@@ -40,6 +44,14 @@ object StoredIntents {
     // Its exported ones (the home screen itself) are fine.
     internal fun refuses(targetPackage: String?, exported: Boolean?, ownPackage: String): Boolean =
         targetPackage == ownPackage && exported != true
+
+    // The system's own call placer, named outright: started by its class, it
+    // places the call whatever action the intent carries, so a DIAL made of
+    // an imported CALL would still ring. Only a component or package set on
+    // the intent counts; a Direct dial made on this phone is resolved by its
+    // action alone and never names one.
+    internal fun namesCallPlacer(componentPackage: String?, packageHint: String?): Boolean =
+        componentPackage == TELECOM_PACKAGE || packageHint == TELECOM_PACKAGE
 
     // The launcher's own content (its FileProvider's shared files): never
     // handed out by a stored intent.
@@ -89,6 +101,7 @@ object StoredIntents {
         return current
     }
 
+    private const val TELECOM_PACKAGE = "com.android.server.telecom"
     private const val ACTION = "action="
     private const val DIAL_ACTION = "action=android.intent.action.DIAL"
     private const val MAX_DECODES = 8
