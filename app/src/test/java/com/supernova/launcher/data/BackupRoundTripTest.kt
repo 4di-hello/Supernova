@@ -164,7 +164,8 @@ class BackupRoundTripTest {
         labsExportPng = true,
         labsBigGrid = true,
         externalBackupInterval = ExternalBackupInterval.WEEKLY,
-        externalBackupKeep = 10
+        externalBackupKeep = 10,
+        activeFocusProfile = "work"
     )
 
     // A pinned app shortcut with its own Edit: hidden label and a picked
@@ -243,11 +244,15 @@ class BackupRoundTripTest {
                 iconBase64 = "AAAA"
             )
         ) + editedShortcut,
-        pageCount = 3, defaultPage = 1, appOverrides = sampleOverrides
+        pageCount = 3, defaultPage = 1, appOverrides = sampleOverrides, focusProfiles = sampleFocusProfiles
     )
 
     private val sampleOverrides = mapOf(
         "0/com.a/com.a.Main" to AppOverride(customLabel = "Alpha", searchTags = "bank, finance, money")
+    )
+
+    private val sampleFocusProfiles = listOf(
+        FocusProfile(id = "work", name = "Work", hiddenAppKeys = setOf("0/com.game/com.game.Main"), preferredPage = 1)
     )
 
     @Test

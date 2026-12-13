@@ -416,6 +416,21 @@
     <string name="backup_decrypt_title">Verschlüsselte Sicherung entsperren</string>
     <string name="backup_decrypt_action">Entsperren</string>
     <string name="backup_wrong_password">Falsches Passwort oder beschädigte verschlüsselte Sicherung</string>
+    <string name="focus_profiles">Fokus-Profile</string>
+    <string name="focus_profile_none">Normal (alle Apps)</string>
+    <string name="focus_profile_active">Aktiv</string>
+    <string name="focus_profile_new">Neues Fokus-Profil</string>
+    <string name="focus_profile_default_name">Arbeit</string>
+    <string name="focus_profile_edit_apps">Name &amp; versteckte Apps bearbeiten</string>
+    <string name="focus_profile_set_page">Bevorzugte Startseite</string>
+    <string name="focus_profile_page_num">Seite %1$d</string>
+    <plurals name="focus_profile_hidden_count">
+        <item quantity="one">%d ausgeblendete App</item>
+        <item quantity="other">%d ausgeblendete Apps</item>
+    </plurals>
+    <string name="focus_profile_on_toast">Fokus-Profil aktiv: %1$s</string>
+    <string name="focus_profile_off_toast">Fokus-Profil deaktiviert</string>
+    <string name="focus_profile_limit_reached">Maximale Anzahl an Fokus-Profilen erreicht</string>
     <string name="restore_backup_q">Diese Sicherung wiederherstellen?</string>
     <string name="import_confirm_own">Dein Startbildschirm und alle Einstellungen werden durch die aus der Sicherung ersetzt. Der aktuelle Stand wird vorher unter „Automatische Sicherungen“ gespeichert.</string>
     <string name="import_confirm_other">Dein Startbildschirm wird durch das Layout aus der Sicherung eines anderen Launchers ersetzt. Deine übrigen Einstellungen bleiben erhalten. Der aktuelle Stand wird vorher unter „Automatische Sicherungen“ gespeichert.</string>

@@ -190,7 +190,9 @@ data class LauncherModel(
     val feedCards: List<com.supernova.launcher.feed.FeedCard> = emptyList(),
     // The feed's card order, built-in cards included (feed/FeedOrder.kt);
     // empty = the order it always had. Default-supplied, so no migration.
-    val feedOrder: List<String> = emptyList()
+    val feedOrder: List<String> = emptyList(),
+    // Named focus profiles (Work, Weekend, etc.) hiding distracting apps.
+    val focusProfiles: List<FocusProfile> = emptyList()
 )
 
 @Serializable
@@ -665,7 +667,9 @@ data class LauncherPrefs(
     // Scheduled automatic backups into a user-picked SAF folder (device-local
     // folder URI lives in UsageStore so restoring on another phone stays clean).
     val externalBackupInterval: ExternalBackupInterval = ExternalBackupInterval.OFF,
-    val externalBackupKeep: Int = 5
+    val externalBackupKeep: Int = 5,
+    // Active FocusProfile.id; "" = normal mode (no profile active).
+    val activeFocusProfile: String = ""
 )
 
 object BadgeLimits {

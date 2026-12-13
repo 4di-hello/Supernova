@@ -382,6 +382,7 @@ object Pref {
     val labsShowComponent = bool("labs_show_component")
     val externalBackupInterval = choice("external_backup_interval", ExternalBackupInterval.entries)
     val externalBackupKeep = int("external_backup_keep", EXTERNAL_BACKUP_KEEP_MIN..EXTERNAL_BACKUP_KEEP_MAX)
+    val activeFocusProfile = text("active_focus_profile")
     val labsExportPng = bool("labs_export_png")
     val labsBigGrid = bool("labs_big_grid")
 

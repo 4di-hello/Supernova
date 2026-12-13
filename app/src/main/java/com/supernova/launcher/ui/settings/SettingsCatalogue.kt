@@ -88,6 +88,7 @@ object SettingsCatalogue {
         val openGestureOverview: () -> Unit = {},
         val pickLockMethod: () -> Unit = {},
         val editHiddenApps: () -> Unit = {},
+        val openFocusProfiles: () -> Unit = {},
         val editSearchChips: () -> Unit = {},
         val pickDrawerGrid: () -> Unit = {},
         // Show keyboard turned on while the drawer field opens global
@@ -600,6 +601,13 @@ object SettingsCatalogue {
                     get = { it.desktopPaddingV },
                     set = { viewModel.setDesktopPadding(viewModel.state.value.prefs.desktopPaddingH, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
+                ),
+                SettingItem.Row(
+                    R.string.focus_profiles,
+                    subtitle = { _ ->
+                        viewModel.activeFocusProfile()?.name ?: context.getString(R.string.focus_profile_none)
+                    },
+                    onClick = actions.openFocusProfiles
                 ),
                 // Moving and removing things on the home screen.
                 SettingItem.Header(R.string.group_editing),

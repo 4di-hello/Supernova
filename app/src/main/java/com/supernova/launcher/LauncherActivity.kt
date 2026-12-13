@@ -2139,6 +2139,18 @@ class LauncherActivity :
                     // the settle animation's frames alone.
                     val last = lastRenderedState
                     lastRenderedState = state
+                    if (last != null && last.prefs.activeFocusProfile != state.prefs.activeFocusProfile) {
+                        val activeProfile = com.supernova.launcher.data.FocusProfiles.active(
+                            state.model.focusProfiles, state.prefs.activeFocusProfile
+                        )
+                        com.supernova.launcher.data.FocusProfiles.resolvedPreferredPage(
+                            activeProfile, state.model.pageCount
+                        )?.let { page ->
+                            binding.workspacePager.setCurrentItem(
+                                workspaceAdapter.centerPosition(page), Animations.scrollPages(state.prefs)
+                            )
+                        }
+                    }
                     if (last != null && state.onlyPageMovedFrom(last)) return@collect
                     // Disable-animations forces the NONE transformer path.
                     applyScrollEffect(
