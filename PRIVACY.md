@@ -50,6 +50,14 @@ Only when you do it yourself:
   profiles known not to be the private space are counted. A shared file is
   deleted from Supernova's storage once it is an hour old, the next time
   the home screen or Settings opens.
+- **Backups to a folder you pick.** Export backup can ask for a password, and
+  then the file is encrypted (AES-256-GCM, key from your password). Without one
+  it is plain text. Automatic backups to a folder (Settings) are always plain
+  text and keep the last few files named `supernova-auto-<date>.json`: they
+  hold your layout, names and search tags, and whatever syncs that folder
+  (Nextcloud, Syncthing, a cloud drive) then holds them too. Only files with
+  that name are ever replaced or deleted there. A forgotten backup password
+  can't be recovered.
 - **Report an issue** opens a new GitHub issue in your browser with the app
   version, Android version and device model filled in. You can edit or
   remove these before posting.

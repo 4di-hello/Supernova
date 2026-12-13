@@ -16,6 +16,28 @@ class ImportLimitsTest {
     }
 
     @Test
+    fun anAppsTagsAndNameFromABackupAreCutToWhatTheEditSheetTakes() {
+        val huge = "x".repeat(5_000_000)
+        val model = LauncherModel(
+            appOverrides = mapOf("0/a/b" to AppOverride(customLabel = huge, searchTags = huge, hideLabel = true))
+        )
+
+        val kept = ImportLimits.bounded(model).appOverrides.getValue("0/a/b")
+
+        assertEquals(ImportLimits.MAX_LABEL, kept.customLabel?.length)
+        assertEquals(AppOverride.MAX_SEARCH_TAG_CHARS, kept.searchTags?.length)
+        assertEquals(true, kept.hideLabel)
+    }
+
+    @Test
+    fun theTagsSearchedAreOnlyTheFirstOnesAndASeparatorEndsOne() {
+        val tags = AppOverride(searchTags = "mail, post;work\n" + "y".repeat(5_000_000)).parsedSearchTags()
+
+        assertEquals(listOf("mail", "post", "work"), tags.take(3))
+        assertEquals(AppOverride.MAX_SEARCH_TAG_CHARS - "mail, post;work\n".length, tags[3].length)
+    }
+
+    @Test
     fun aPageCountPastTheLimitIsCutBack() {
         val model = LauncherModel(pageCount = 1_000_000, defaultPage = 999_999)
         val bounded = ImportLimits.bounded(model)

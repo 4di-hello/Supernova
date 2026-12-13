@@ -20,12 +20,20 @@ object ImportLimits {
         val pageCount = model.pageCount.coerceIn(1, maxPages)
         val bounded = model.copy(
             items = items,
+            appOverrides = model.appOverrides.mapValues { (_, override) -> bounded(override) },
             pageCount = pageCount,
             defaultPage = model.defaultPage.coerceIn(0, pageCount - 1),
             feedCards = model.feedCards.take(MAX_FEED_CARDS)
         )
         return if (bounded == model) model else bounded
     }
+
+    // The two texts of an app's edit that are matched or drawn on every
+    // search and every drawer row.
+    private fun bounded(override: AppOverride): AppOverride = override.copy(
+        customLabel = override.customLabel?.take(MAX_LABEL),
+        searchTags = override.searchTags?.take(AppOverride.MAX_SEARCH_TAG_CHARS)
+    )
 
     // What sat in a folder that was cut goes with it, and so on down nested
     // folders: kept, it would be stored and counted but never shown.

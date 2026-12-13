@@ -159,11 +159,19 @@ data class AppOverride(
     fun hasSwipes(): Boolean =
         swipeUp != null || swipeDown != null || swipeLeft != null || swipeRight != null
 
+    // Only the first MAX_SEARCH_TAG_CHARS count (the edit field's own limit),
+    // so a longer one from a backup costs no more to search through.
     fun parsedSearchTags(): List<String> = searchTags
+        ?.take(MAX_SEARCH_TAG_CHARS)
         ?.split(',', ';', '\n')
         ?.map { it.trim() }
         ?.filter { it.isNotEmpty() }
         .orEmpty()
+
+    companion object {
+        // What the edit sheet's tag field takes (its maxLength).
+        const val MAX_SEARCH_TAG_CHARS = 200
+    }
 
     private fun hasVisualEdits(): Boolean {
         val hasLabelEdit = customLabel != null || hideLabel
