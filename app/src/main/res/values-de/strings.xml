@@ -299,6 +299,7 @@
     <string name="folder_glass_blur">Unschärfe des Hintergrunds</string>
     <string name="folder_glass_blur_note">Zeichnet Hintergrundbild und Symbole hinter dem Fenster weich</string>
     <string name="icon_swipe_indicator">Icons mit Wischaktionen markieren</string>
+    <string name="icon_swipe_indicator_color">Farbe der Markierung</string>
     <string name="badge_style">Badge-Stil</string>
     <string name="badge_style_dots">Punkte</string>
     <string name="badge_style_numeric">Punkte mit Zahl</string>

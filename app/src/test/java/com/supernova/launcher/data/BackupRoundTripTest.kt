@@ -143,6 +143,7 @@ class BackupRoundTripTest {
         drawerIsolateTabs = true,
         folderPrioritizeFirst = true,
         folderPreviewInOrder = true,
+        iconSwipeIndicatorColor = "#FF4081",
         folderIconScale = 1.3f,
         folderMatchDesktop = true,
         folderShowName = false,

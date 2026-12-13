@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import com.supernova.launcher.data.LauncherPrefs
 
 // The mark under an icon that has a swipe action bound to it. An icon swipe is
 // otherwise invisible - nothing about the icon says a flick will do anything -
@@ -15,7 +16,8 @@ import android.graphics.drawable.Drawable
 // the label.
 //
 // Direction is not encoded. Up, down and both look the same: the mark says
-// "this icon has a swipe", and the popup menu says which way it goes.
+// "this icon has a swipe", and the popup menu says which way it goes. Its
+// color is the label's unless one is picked for it.
 class SwipeIndicatorDrawable(
     density: Float,
     color: Int
@@ -63,4 +65,10 @@ class SwipeIndicatorDrawable(
 
     @Deprecated("Deprecated in Drawable", ReplaceWith("PixelFormat.TRANSLUCENT"))
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    companion object {
+        // The color picked for the mark, or the label's where none is.
+        fun color(prefs: LauncherPrefs?, labelColor: Int): Int =
+            LabelStyler.parseColor(prefs?.iconSwipeIndicatorColor.orEmpty(), labelColor)
+    }
 }

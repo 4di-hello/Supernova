@@ -177,7 +177,10 @@ class FolderMemberAdapter(
             val swipes = item.swipeAction != null || item.swipeActionDown != null ||
                 (item.itemType == ItemType.FOLDER && item.swipeToOpen)
             if (!swipes || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
-            return SwipeIndicatorDrawable(binding.root.resources.displayMetrics.density, binding.label.currentTextColor)
+            return SwipeIndicatorDrawable(
+                binding.root.resources.displayMetrics.density,
+                SwipeIndicatorDrawable.color(labelPrefs, binding.label.currentTextColor)
+            )
         }
     }
 }
