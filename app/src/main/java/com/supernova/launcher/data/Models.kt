@@ -389,6 +389,9 @@ data class LauncherPrefs(
     val folderPreviewStyle: FolderPreviewStyle = FolderPreviewStyle.GRID,
     // Draw the first member large in the preview, remaining members small.
     val folderPrioritizeFirst: Boolean = false,
+    // The tiled previews show the folder's first apps in order, not the
+    // open window's top-left corner (FolderPreviewPick).
+    val folderPreviewInOrder: Boolean = false,
     // 0 = derive from member count.
     val folderColumns: Int = 0,
     val folderCloseOnLaunch: Boolean = true,

@@ -1,11 +1,21 @@
 package com.supernova.launcher.ui
 
+import com.supernova.launcher.data.LauncherPrefs
+
 // Which members a folder's preview draws, in the order it draws them. The
 // tiled styles (2 x 2, 3 x 3) are a miniature of the open folder: its
 // top-left corner, read row by row as the window is, so an app sits in the
 // preview where it sits in the window. Every other style, and a first app
-// drawn large, takes the window's first apps in its reading order.
+// drawn large, takes the window's first apps in its reading order - and so
+// do the tiled styles when the folder's first apps are asked for.
 object FolderPreviewPick {
+
+    fun <T> shown(members: List<T>, windowColumns: Int, prefs: LauncherPrefs, limit: Int): List<T> =
+        if (prefs.folderPreviewInOrder && !prefs.folderPrioritizeFirst) {
+            members.take(limit)
+        } else {
+            shown(members, windowColumns, prefs.folderPreviewStyle, prefs.folderPrioritizeFirst, limit)
+        }
 
     fun <T> shown(
         members: List<T>,

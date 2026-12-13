@@ -388,7 +388,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // and without these a page kept its old plates until a restart.
             "${prefs.folderIconShape},${prefs.folderIconOutline}," +
             "${prefs.folderMatchWindowColor},${prefs.folderPlateColor}," +
-            "${prefs.folderPrioritizeFirst},${prefs.folderBgColor}," +
+            "${prefs.folderPrioritizeFirst},${prefs.folderPreviewInOrder},${prefs.folderBgColor}," +
             // The window's order and columns pick the preview's members.
             "${prefs.folderColumns},${prefs.folderMode}," +
             "${prefs.folderIconScale},${prefs.folderMatchDesktop}," +

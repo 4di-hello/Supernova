@@ -142,6 +142,7 @@ class BackupRoundTripTest {
         feedBarButtons = "VOICE",
         drawerIsolateTabs = true,
         folderPrioritizeFirst = true,
+        folderPreviewInOrder = true,
         folderIconScale = 1.3f,
         folderMatchDesktop = true,
         folderShowName = false,

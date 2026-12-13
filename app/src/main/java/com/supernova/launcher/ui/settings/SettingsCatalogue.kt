@@ -1507,6 +1507,17 @@ object SettingsCatalogue {
                     { it.folderPreviewStyle }, { EnumLabels.of(it) },
                     onPick = { viewModel.set(Pref.folderPreviewStyle, it) }
                 ).hiddenWhen { needsOff(R.string.folder_prioritize_first, it.folderPrioritizeFirst) },
+                // Only the tiled styles show a corner of the window; every
+                // other style reads the first apps already.
+                SettingItem.Toggle(
+                    R.string.folder_preview_in_order,
+                    get = { it.folderPreviewInOrder },
+                    set = { viewModel.set(Pref.folderPreviewInOrder, it) },
+                    subtitle = R.string.folder_preview_in_order_summary
+                ).hiddenWhen {
+                    needsOff(R.string.folder_prioritize_first, it.folderPrioritizeFirst)
+                        ?: dependsOn(R.string.folder_preview_style, it.folderPreviewStyle !in TILED_PREVIEWS)
+                },
                 SettingItem.Row(
                     R.string.folder_icon_appearance,
                     onClick = actions.editFolderIcon
@@ -2354,6 +2365,8 @@ object SettingsCatalogue {
 // null while nothing hides the row.
 private fun needsOn(@StringRes setting: Int, missing: Boolean, @StringRes page: Int = 0) =
     SettingItem.HiddenBy(setting, SettingItem.HiddenBy.Needs.ON, page).takeIf { missing }
+
+private val TILED_PREVIEWS = setOf(FolderPreviewStyle.GRID, FolderPreviewStyle.GRID_3X3)
 
 private fun needsOff(@StringRes setting: Int, set: Boolean, @StringRes page: Int = 0) =
     SettingItem.HiddenBy(setting, SettingItem.HiddenBy.Needs.OFF, page).takeIf { set }

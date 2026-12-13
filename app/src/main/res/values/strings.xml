@@ -742,6 +742,8 @@
     <string name="drawer_pull_to_search">Pull to search</string>
     <string name="folder_prioritize_first">Prioritize first icon</string>
     <string name="folder_prioritize_first_summary">The first app large in the folder icon, the rest small</string>
+    <string name="folder_preview_in_order">Preview the first apps</string>
+    <string name="folder_preview_in_order_summary">The folder icon shows its first apps in order, not the open folder\'s top-left corner</string>
     <string name="label_customize">Customize labels</string>
     <string name="folder_icon_scale">Icon size</string>
 
