@@ -1127,6 +1127,7 @@
     <string name="card_untitled">Card</string>
     <string name="card_widget_unavailable">Widget not available</string>
     <string name="search_cards">Search your cards</string>
+    <string name="search_settings">Search Supernova settings</string>
     <string name="settings_section_cards">Cards</string>
     <string name="cards_add">Add card</string>
     <string name="today">Today</string>

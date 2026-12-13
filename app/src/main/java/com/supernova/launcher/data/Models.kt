@@ -499,6 +499,9 @@ data class LauncherPrefs(
     val searchContactCards: Boolean = true,
     // Custom cards match by name and render as full cards in the results.
     val searchCards: Boolean = true,
+    // Supernova's own settings, from two letters typed on, open on the row
+    // found. On by default.
+    val searchSettings: Boolean = true,
     val searchCalculator: Boolean = true,
     // Apps hidden from the drawer still turn up in search. Off by default.
     val searchHiddenApps: Boolean = false,

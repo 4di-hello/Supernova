@@ -1185,6 +1185,11 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.searchCards, it) }
                 ),
                 SettingItem.Toggle(
+                    R.string.search_settings,
+                    get = { it.searchSettings },
+                    set = { viewModel.set(Pref.searchSettings, it) }
+                ),
+                SettingItem.Toggle(
                     R.string.search_calculator,
                     get = { it.searchCalculator },
                     set = { viewModel.set(Pref.searchCalculator, it) }

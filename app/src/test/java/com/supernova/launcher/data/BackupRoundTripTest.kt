@@ -99,6 +99,7 @@ class BackupRoundTripTest {
         searchContacts = true,
         searchShortcuts = false,
         searchFolders = false,
+        searchSettings = false,
         searchWindowMode = SearchWindowMode.WINDOW,
         searchAppsOneRow = true,
         searchContactCards = true,

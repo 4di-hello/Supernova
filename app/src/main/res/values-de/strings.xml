@@ -991,6 +991,7 @@
     <string name="card_untitled">Karte</string>
     <string name="card_widget_unavailable">Widget nicht verfügbar</string>
     <string name="search_cards">Karten durchsuchen</string>
+    <string name="search_settings">Supernova-Einstellungen durchsuchen</string>
     <string name="settings_section_cards">Karten</string>
     <string name="cards_add">Karte hinzufügen</string>
     <string name="today">Heute</string>
