@@ -95,4 +95,59 @@ class StoredIntentsTest {
         assertEquals(setOf("DOUBLE_TAP:LAUNCH_INTENT:$dial"), turned.prefs.gestureBindings)
         assertFalse(StoredIntents.dialInsteadOfCall(raw).contains("action.CALL;"))
     }
+
+    @Test
+    fun anEscapedActionIsReadAsTheIntentReadsIt() {
+        // Intent.parseUri decodes %-escapes; a gesture binding escapes '%' once more.
+        listOf(
+            "intent:1#Intent;scheme=tel;action=android.intent.action.%43ALL;end",
+            "intent:1#Intent;scheme=tel;action=android.intent.action.%2543ALL;end",
+            "intent:1#Intent;scheme=tel;action=%61ndroid.intent.action.CALL;end"
+        ).forEach {
+            assertEquals(
+                "intent:1#Intent;scheme=tel;action=android.intent.action.DIAL;end",
+                StoredIntents.dialInsteadOfCall(it)
+            )
+        }
+    }
+
+    @Test
+    fun aSecondActionFieldIsReadToo() {
+        assertEquals(
+            "#Intent;action=android.intent.action.VIEW;action=android.intent.action.DIAL;end",
+            StoredIntents.dialInsteadOfCall(
+                "#Intent;action=android.intent.action.VIEW;action=android.intent.action.CALL;end"
+            )
+        )
+    }
+
+    @Test
+    fun aJsonEscapeInTheFileHidesNoCall() {
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        // "C" written as a JSON escape: the text has no CALL in it.
+        val raw = """{"exportedAtEpochMs":1,"model":{"items":[{"id":"a","itemType":"SHORTCUT",""" +
+            """"intentUri":"intent:1#Intent;scheme=tel;action=android.intent.action.CALL;end"}]},"prefs":{}}"""
+        val read = json.decodeFromString(BackupPayload.serializer(), raw)
+
+        val turned = StoredIntents.dialInsteadOfCall(read, json)
+
+        assertEquals(
+            "intent:1#Intent;scheme=tel;action=android.intent.action.DIAL;end",
+            turned.model.items.single().intentUri
+        )
+    }
+
+    @Test
+    fun anItemsIntentsAreTurnedAndNothingElse() {
+        val call = "intent:1#Intent;scheme=tel;action=android.intent.action.CALL;end"
+        val dial = call.replace(".CALL;", ".DIAL;")
+        val item = LauncherItem(
+            id = "a", itemType = ItemType.SHORTCUT, label = "action=android.intent.action.CALL;",
+            intentUri = call, swipeAction = call, swipeActionDown = "com.a/com.a.Main@0"
+        )
+
+        val turned = StoredIntents.dialInsteadOfCall(item)
+
+        assertEquals(item.copy(intentUri = dial, swipeAction = dial), turned)
+    }
 }

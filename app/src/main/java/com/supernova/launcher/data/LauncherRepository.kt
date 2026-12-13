@@ -1031,12 +1031,12 @@ class LauncherRepository(private val context: Context) {
         preview: Boolean = false,
         origin: BackupOrigin = BackupOrigin.FILE
     ): ImportResult {
-        val text = if (origin == BackupOrigin.FILE) StoredIntents.dialInsteadOfCall(raw) else raw
-        val payload = runCatching { json.decodeFromString<BackupPayload>(text) }.getOrElse {
+        val read = runCatching { json.decodeFromString<BackupPayload>(raw) }.getOrElse {
             throw com.supernova.launcher.data.imports.UnreadableBackupException(R.string.import_not_a_backup)
         }
+        val payload = if (origin == BackupOrigin.FILE) StoredIntents.dialInsteadOfCall(read, json) else read
         val snapshotFirst = origin != BackupOrigin.RECOVERY
-        return restore(withRetiredFolderSort(text, payload), isInstalled, widgetBound, snapshotFirst, preview)
+        return restore(withRetiredFolderSort(raw, payload), isInstalled, widgetBound, snapshotFirst, preview)
     }
 
     // Where a backup being restored comes from.
@@ -1076,18 +1076,18 @@ class LauncherRepository(private val context: Context) {
         if (converted.items.isEmpty()) {
             throw com.supernova.launcher.data.imports.UnreadableBackupException(R.string.import_nothing_to_bring)
         }
+        // Another launcher's Direct dials come in as dial only; the user's
+        // own, in the settings kept, stay as they are.
         val payload = BackupPayload(
             exportedAtEpochMs = System.currentTimeMillis(),
             model = modelFlow.first().copy(
-                items = converted.items, pageCount = converted.pageCount, defaultPage = converted.defaultPage
+                items = converted.items.map(StoredIntents::dialInsteadOfCall),
+                pageCount = converted.pageCount,
+                defaultPage = converted.defaultPage
             ),
             prefs = converted.prefs
         )
-        // Another launcher's Direct dials come in as dial only.
-        val dialOnly = json.decodeFromString<BackupPayload>(
-            StoredIntents.dialInsteadOfCall(json.encodeToString(payload))
-        )
-        val restored = restore(dialOnly, phone.installed, widgetBound, preview = preview)
+        val restored = restore(payload, phone.installed, widgetBound, preview = preview)
         return restored.copy(
             droppedMissingApps = restored.droppedMissingApps + converted.missing, leftOut = converted.skipped
         )

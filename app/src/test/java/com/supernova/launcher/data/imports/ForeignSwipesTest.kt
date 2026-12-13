@@ -71,6 +71,19 @@ class ForeignSwipesTest {
     }
 
     @Test
+    fun aDollarInTheDataIsNoLabel() {
+        val view = "intent://x.com/a\$b#Intent;scheme=https;action=android.intent.action.VIEW;end"
+        assertEquals(
+            ForeignSwipes.Swipe(view, null),
+            target("https://x.com/a\$b#Intent;action=android.intent.action.VIEW;end")
+        )
+        assertEquals(
+            ForeignSwipes.Swipe(view, "Pay\$"),
+            target("Pay\$\$https://x.com/a\$b#Intent;action=android.intent.action.VIEW;end")
+        )
+    }
+
+    @Test
     fun nothingReadableIsNoSwipe() {
         listOf(null, "", "   ", "Label only", "Label\$").forEach { assertNull(it, target(it)) }
     }

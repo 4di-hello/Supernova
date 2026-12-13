@@ -1096,6 +1096,10 @@ class LauncherActivity :
         MainStallWatch.start()
         startedSinceResume = true
         widgets.startListening()
+        // A backup or crash log shared from Settings an hour ago is done with.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runLogged("clear old shares") { com.supernova.launcher.data.ShareStaging.pruneStale(this@LauncherActivity) }
+        }
         val filter = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED)

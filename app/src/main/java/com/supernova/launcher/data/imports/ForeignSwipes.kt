@@ -14,10 +14,7 @@ internal object ForeignSwipes {
         activityFor: (packageName: String, className: String?, userSerial: Long) -> String?
     ): Swipe? {
         val text = raw?.trim().orEmpty()
-        val marker = text.indexOf(MARKER)
-        // The label ends at the last '$' before the intent: a class name in
-        // the intent may hold one too.
-        val split = if (marker > 0) text.lastIndexOf('$', marker - 1) else -1
+        val split = labelEnd(text)
         val label = text.substring(0, split.coerceAtLeast(0)).takeIf { split > 0 && it.isNotBlank() }
         val intent = IntentText.parse(text.substring(split + 1)) ?: return null
         val pkg = intent.targetPackage
@@ -36,7 +33,19 @@ internal object ForeignSwipes {
         return action?.let { Swipe(it, label) }
     }
 
+    // Where the label ends: the first '$' before the intent that the intent's
+    // data can start after - nothing, or a scheme ("tel:", "https:"). A '$'
+    // in a class name or in the data's own text ends no label. -1 for none.
+    private fun labelEnd(text: String): Int {
+        val marker = text.indexOf(MARKER)
+        if (marker <= 0) return -1
+        return (0 until marker).firstOrNull { at ->
+            text[at] == '$' && text.substring(at + 1, marker).let { it.isEmpty() || SCHEME.containsMatchIn(it) }
+        } ?: -1
+    }
+
     private const val MARKER = "#Intent;"
+    private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
     private const val OWN_ACTION = "LAUNCHER_ACTION"
     private const val PAGE_NUMBER = "PAGE_NUMBER"
     private const val SHORTCUT_ID = "shortcut_id"

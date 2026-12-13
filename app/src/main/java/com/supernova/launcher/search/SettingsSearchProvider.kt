@@ -24,7 +24,9 @@ class SettingsSearchProvider(
     override fun search(query: String): List<SearchResult> {
         if (query.trim().length < MIN_QUERY) return emptyList()
         val current = prefs()
-        return index.search(query, current, MAX_RESULTS * 2)
+        // Every hit first: the rows hidden right now go before the cut, so
+        // they can't crowd out the ones that show.
+        return index.search(query, current)
             .filter { it.entry.hiddenBy(current) == null }
             .distinctBy { it.entry.sectionTitleRes to it.entry.itemTitleRes }
             .take(MAX_RESULTS)

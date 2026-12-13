@@ -21,6 +21,15 @@ internal fun LauncherApps.isPrivateProfile(user: UserHandle): Boolean =
 internal fun LauncherApps.isPrivateUser(user: UserHandle): Boolean =
     user != android.os.Process.myUserHandle() && isPrivateProfile(user)
 
+// Whether user is known not to be a private profile, for what must fail
+// closed: a profile the system can't say anything about isn't.
+internal fun LauncherApps.surelyNotPrivate(user: UserHandle): Boolean = when {
+    user == android.os.Process.myUserHandle() -> true
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM -> true
+    else -> runCatching { getLauncherUserInfo(user)?.userType }.getOrNull()
+        .let { it != null && it != UserManager.USER_TYPE_PROFILE_PRIVATE }
+}
+
 // The profiles beside the main one: the private space (Android 15+) and work
 // profiles, their state and their switches.
 // Not Samsung's Secure Folder (WorkProfiles.isShownSpace). The lock is

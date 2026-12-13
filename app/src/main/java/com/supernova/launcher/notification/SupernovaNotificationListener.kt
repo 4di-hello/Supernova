@@ -12,7 +12,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
-import com.supernova.launcher.data.isPrivateUser
+import com.supernova.launcher.data.surelyNotPrivate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -272,15 +272,24 @@ class SupernovaNotificationListener : NotificationListenerService() {
             systemBadging = Settings.Secure.getInt(context.contentResolver, "notification_badging", -1),
             refreshedAgoMs = if (refreshedAt == 0L) -1 else android.os.SystemClock.elapsedRealtime() - refreshedAt,
             all = seen,
-            ownPackage = context.packageName,
-            privateUsers = privateUsers(context)
+            scope = BadgeReport.Scope(
+                ownPackage = context.packageName,
+                salt = BadgeReport.salt(context.noBackupFilesDir),
+                shownUsers = shownUsers(context)
+            )
         )
 
-        // The private space's user ids, as Seen.userId holds them.
-        private fun privateUsers(context: Context): Set<Int> = runCatching {
-            val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
-            launcherApps.profiles.filter { launcherApps.isPrivateUser(it) }.map { it.hashCode() }.toSet()
-        }.getOrDefault(emptySet())
+        // The user ids the report counts, as Seen.userId holds them: this
+        // user and the profiles known not to be the private space. Any
+        // doubt leaves a profile out (the private space is listed only to
+        // the home app, and a failed check says nothing).
+        private fun shownUsers(context: Context): Set<Int> {
+            val profiles = runCatching {
+                val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
+                launcherApps.profiles.filter { launcherApps.surelyNotPrivate(it) }
+            }.getOrDefault(emptyList())
+            return (profiles + android.os.Process.myUserHandle()).map { it.hashCode() }.toSet()
+        }
 
         // One for the process: the system may rebind the service.
         private val refreshThread by lazy {

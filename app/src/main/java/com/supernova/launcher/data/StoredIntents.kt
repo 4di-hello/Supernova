@@ -49,17 +49,53 @@ object StoredIntents {
     // A Direct dial places the call itself once the phone permission is
     // granted. One brought in from a file opens the dialer with its number
     // instead, so a backup can't place calls the user never set up here.
-    // Works on any text holding intent URIs (a backup's JSON, a gesture
-    // binding), escaped or not: the action has nothing to escape.
+    // Works on any text holding intent URIs (a gesture binding, an item's
+    // fields, a backup's JSON once decoded and written out again, so no JSON
+    // escape hides the action). The action is read as Intent.parseUri reads
+    // it, its %-escapes decoded - over and over, as a gesture binding
+    // escapes the '%' once more.
     fun dialInsteadOfCall(text: String): String =
-        if (!text.contains(CALL_ACTION)) text else CALL_FIELD.replace(text) { "${it.groupValues[1]}$DIAL_ACTION;" }
+        if (!text.contains(ACTION)) {
+            text
+        } else {
+            ACTION_FIELD.replace(text) { field ->
+                if (decoded(field.groupValues[1]) == Intent.ACTION_CALL) DIAL_ACTION else field.value
+            }
+        }
 
-    private const val CALL_ACTION = "action=android.intent.action.CALL;"
+    // The same for a layout item's intents: its own, and its swipes'.
+    fun dialInsteadOfCall(item: LauncherItem): LauncherItem = item.copy(
+        intentUri = item.intentUri?.let(::dialInsteadOfCall),
+        swipeAction = item.swipeAction?.let(::dialInsteadOfCall),
+        swipeActionDown = item.swipeActionDown?.let(::dialInsteadOfCall)
+    )
+
+    // The same for a whole backup, as it is restored: written out again
+    // from what was read, so no JSON escape in the file hides an action.
+    fun dialInsteadOfCall(payload: BackupPayload, json: kotlinx.serialization.json.Json): BackupPayload {
+        val text = json.encodeToString(BackupPayload.serializer(), payload)
+        return json.decodeFromString(BackupPayload.serializer(), dialInsteadOfCall(text))
+    }
+
+    private fun decoded(value: String): String {
+        var current = value
+        repeat(MAX_DECODES) {
+            val next = com.supernova.launcher.data.imports.IntentText.unescape(current)
+            if (next == current) return current
+            current = next
+        }
+        return current
+    }
+
+    private const val ACTION = "action="
     private const val DIAL_ACTION = "action=android.intent.action.DIAL"
+    private const val MAX_DECODES = 8
 
-    // "action=...CALL;" as a field of "#Intent;...;end": after "#Intent;" or
-    // another field's ";". CALL_BUTTON and the privileged calls don't match.
-    private val CALL_FIELD = Regex("""(#Intent;|;)action=android\.intent\.action\.CALL;""")
+    // An action field of "#Intent;...;end": after "#Intent;" or another
+    // field's ";", up to its own ";", neither of them taken, so a second
+    // action field right after is read too (the last one is the intent's).
+    // CALL_BUTTON and the privileged calls aren't ACTION_CALL.
+    private val ACTION_FIELD = Regex("""(?<=#Intent;|;)action=([^;"\\]*)(?=;)""")
 
     private const val GRANT_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or
         Intent.FLAG_GRANT_WRITE_URI_PERMISSION or

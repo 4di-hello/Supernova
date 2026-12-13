@@ -48,4 +48,21 @@ class ImportLimitsTest {
         val cut = ImportLimits.bounded(LauncherModel(items = listOf(long))).items[0]
         assertEquals(ImportLimits.MAX_LABEL, cut.label.length)
     }
+
+    @Test
+    fun whatSatInAFolderThatWasCutGoesWithIt() {
+        val far = LauncherRepository.MAX_PAGES + 5
+        val folder = LauncherItem(id = "f", itemType = ItemType.FOLDER, page = far)
+        val inner = LauncherItem(id = "g", itemType = ItemType.FOLDER, container = ContainerType.FOLDER, folderId = "f")
+        val member = LauncherItem(id = "m", itemType = ItemType.APP, container = ContainerType.FOLDER, folderId = "f")
+        val deeper = LauncherItem(id = "d", itemType = ItemType.APP, container = ContainerType.FOLDER, folderId = "g")
+        val stays = LauncherItem(id = "s", itemType = ItemType.APP, container = ContainerType.FOLDER, folderId = "k")
+        val keptFolder = LauncherItem(id = "k", itemType = ItemType.FOLDER)
+
+        val items = listOf(folder, inner, member, deeper, keptFolder, stays)
+
+        val bounded = ImportLimits.bounded(LauncherModel(items = items))
+
+        assertEquals(listOf("k", "s"), bounded.items.map { it.id })
+    }
 }
