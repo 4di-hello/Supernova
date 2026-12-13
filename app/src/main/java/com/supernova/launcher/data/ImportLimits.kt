@@ -21,6 +21,7 @@ object ImportLimits {
         val bounded = model.copy(
             items = items,
             appOverrides = model.appOverrides.mapValues { (_, override) -> bounded(override) },
+            focusProfiles = FocusProfiles.bounded(model.focusProfiles),
             pageCount = pageCount,
             defaultPage = model.defaultPage.coerceIn(0, pageCount - 1),
             feedCards = model.feedCards.take(MAX_FEED_CARDS)

@@ -17,6 +17,20 @@ object FocusProfiles {
 
     const val MAX_PROFILES = 20
     const val MAX_NAME_LENGTH = 60
+    const val MAX_HIDDEN_PER_PROFILE = 5_000
+
+    // A restored backup's profiles, kept to what the sheet can make: the
+    // count, the names and the hidden apps (the sheet only offers installed
+    // ones), a page of zero or more.
+    fun bounded(profiles: List<FocusProfile>): List<FocusProfile> = profiles
+        .take(MAX_PROFILES)
+        .map { profile ->
+            profile.copy(
+                name = profile.name.take(MAX_NAME_LENGTH),
+                hiddenAppKeys = profile.hiddenAppKeys.take(MAX_HIDDEN_PER_PROFILE).toSet(),
+                preferredPage = profile.preferredPage?.takeIf { it >= 0 }
+            )
+        }
 
     fun active(profiles: List<FocusProfile>, activeId: String): FocusProfile? =
         if (activeId.isBlank()) null else profiles.firstOrNull { it.id == activeId }

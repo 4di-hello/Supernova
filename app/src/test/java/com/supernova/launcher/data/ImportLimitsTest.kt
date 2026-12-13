@@ -30,6 +30,30 @@ class ImportLimitsTest {
     }
 
     @Test
+    fun focusProfilesFromABackupAreKeptToWhatTheSheetMakes() {
+        val profiles = List(FocusProfiles.MAX_PROFILES + 30) { index ->
+            FocusProfile(
+                id = "p$index", name = "n".repeat(5_000),
+                hiddenAppKeys = List(FocusProfiles.MAX_HIDDEN_PER_PROFILE + 10) { "0/a$it/b" }.toSet(),
+                preferredPage = -7
+            )
+        }
+
+        val kept = ImportLimits.bounded(LauncherModel(focusProfiles = profiles)).focusProfiles
+
+        assertEquals(FocusProfiles.MAX_PROFILES, kept.size)
+        assertEquals(FocusProfiles.MAX_NAME_LENGTH, kept.first().name.length)
+        assertEquals(FocusProfiles.MAX_HIDDEN_PER_PROFILE, kept.first().hiddenAppKeys.size)
+        assertEquals(null, kept.first().preferredPage)
+    }
+
+    @Test
+    fun anOrdinaryFocusProfileIsLeftAsItIs() {
+        val model = LauncherModel(focusProfiles = listOf(FocusProfile("w", "Work", setOf("0/a/b"), preferredPage = 1)))
+        assertSame(model, ImportLimits.bounded(model))
+    }
+
+    @Test
     fun theTagsSearchedAreOnlyTheFirstOnesAndASeparatorEndsOne() {
         val tags = AppOverride(searchTags = "mail, post;work\n" + "y".repeat(5_000_000)).parsedSearchTags()
 
