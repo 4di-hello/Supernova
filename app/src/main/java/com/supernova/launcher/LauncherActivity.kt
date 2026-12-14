@@ -1588,7 +1588,9 @@ class LauncherActivity :
     }
 
     private fun setupWorkspace() {
-        workspaceAdapter = WorkspacePagerAdapter(this)
+        workspaceAdapter = WorkspacePagerAdapter(this).apply {
+            activeWidgetStacks = viewModel::activeWidgetStacks
+        }
         binding.workspacePager.adapter = workspaceAdapter
         // Build the neighbour page before the fling starts instead of during
         // it, and stop the default cross-fade on page rebinds.
@@ -3949,6 +3951,15 @@ class LauncherActivity :
                 addExportPngRow(menu, anchor, item.label)
             }
             ItemType.WIDGET -> {
+                com.supernova.launcher.ui.WidgetStackMenus.addRows(
+                    context = this,
+                    menu = menu,
+                    item = item,
+                    locked = locked,
+                    viewModel = viewModel,
+                    labelOf = { w -> w.appWidgetId?.let(widgets::label) ?: w.label.ifEmpty { w.id } },
+                    onCycled = { workspaceAdapter.invalidateAll() }
+                )
                 if (!locked) {
                     menu.addRow(getString(R.string.widget_resize), R.drawable.ic_menu_resize) {
                         widgets.showResizeFrame(item, anchor)

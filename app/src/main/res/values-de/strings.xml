@@ -431,6 +431,14 @@
     <string name="focus_profile_on_toast">Fokus-Profil aktiv: %1$s</string>
     <string name="focus_profile_off_toast">Fokus-Profil deaktiviert</string>
     <string name="focus_profile_limit_reached">Maximale Anzahl an Fokus-Profilen erreicht</string>
+    <string name="widget_stack_next">Nächstes Widget (%1$d/%2$d)</string>
+    <string name="widget_stack_add">Mit Widget stapeln…</string>
+    <string name="widget_stack_unstack">Aus Stapel lösen</string>
+    <string name="widget_stack_schedule">Widget-Zeitplan</string>
+    <string name="widget_schedule_morning">Morgens (06:00–12:00)</string>
+    <string name="widget_schedule_work">Arbeit (09:00–17:00)</string>
+    <string name="widget_schedule_evening">Abends (18:00–23:00)</string>
+    <string name="widget_schedule_night">Nachts (22:00–06:00)</string>
     <string name="restore_backup_q">Diese Sicherung wiederherstellen?</string>
     <string name="import_confirm_own">Dein Startbildschirm und alle Einstellungen werden durch die aus der Sicherung ersetzt. Der aktuelle Stand wird vorher unter „Automatische Sicherungen“ gespeichert.</string>
     <string name="import_confirm_other">Dein Startbildschirm wird durch das Layout aus der Sicherung eines anderen Launchers ersetzt. Deine übrigen Einstellungen bleiben erhalten. Der aktuelle Stand wird vorher unter „Automatische Sicherungen“ gespeichert.</string>

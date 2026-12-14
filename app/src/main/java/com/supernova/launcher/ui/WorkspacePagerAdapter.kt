@@ -114,6 +114,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
         fun onPageBound(canvas: ViewGroup)
     }
 
+    var activeWidgetStacks: () -> Map<String, Int> = { emptyMap() }
+
     private var pageCount: Int = 1
     // Infinite scroll: expose the pages three times over and keep the pager in
     // the middle copy (recenterIfNeeded), so a neighbour always exists on both
@@ -514,8 +516,14 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
 
             // As fitted to the grid in use: after a grid change, an item that
             // no longer lines up shows on a free cell (WorkspaceGeometry.fitted).
-            val pageItems = WorkspaceGeometry.fitted(state.model, cols, rows).items
+            // Stacked widgets collapse to their active member for this slot.
+            val rawPageItems = WorkspaceGeometry.fitted(state.model, cols, rows).items
                 .filter { it.container == ContainerType.WORKSPACE && it.page == page }
+            val pageItems = com.supernova.launcher.widget.WidgetStacks.visiblePageItems(
+                rawPageItems,
+                activeWidgetStacks(),
+                com.supernova.launcher.widget.WidgetStacks.currentMinuteOfDay()
+            )
             pageItems.forEach { item ->
                 val child = host.viewForItem(item)
                 if (child.parent != null) {

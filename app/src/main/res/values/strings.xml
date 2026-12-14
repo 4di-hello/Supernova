@@ -471,6 +471,14 @@
     <string name="focus_profile_on_toast">Focus profile active: %1$s</string>
     <string name="focus_profile_off_toast">Focus profile off</string>
     <string name="focus_profile_limit_reached">Maximum number of focus profiles reached</string>
+    <string name="widget_stack_next">Next widget (%1$d/%2$d)</string>
+    <string name="widget_stack_add">Stack with widget…</string>
+    <string name="widget_stack_unstack">Unstack widget</string>
+    <string name="widget_stack_schedule">Widget schedule</string>
+    <string name="widget_schedule_morning">Morning (06:00–12:00)</string>
+    <string name="widget_schedule_work">Work (09:00–17:00)</string>
+    <string name="widget_schedule_evening">Evening (18:00–23:00)</string>
+    <string name="widget_schedule_night">Night (22:00–06:00)</string>
     <string name="restore_backup_q">Restore this backup?</string>
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup. Your other settings stay. Your current setup is saved under Automatic backups first.</string>
