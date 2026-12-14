@@ -1048,6 +1048,8 @@
     <string name="action_toggle_dock">Toggle dock</string>
     <string name="action_jump_to_page">Jump to page</string>
     <string name="action_desktop_previews">Desktop previews</string>
+    <string name="action_open_wallpapers">Wallpapers</string>
+    <string name="action_edit_home">Edit home screen</string>
     <string name="action_open_feed">Feed page</string>
     <string name="action_voice_search">Voice search</string>
     <string name="action_private_space">Private space</string>

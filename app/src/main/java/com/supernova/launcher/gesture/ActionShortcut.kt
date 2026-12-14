@@ -39,6 +39,8 @@ object ActionShortcut {
         GestureAction.RECENTS,
         GestureAction.LOCK_SCREEN,
         GestureAction.OPEN_SETTINGS,
+        GestureAction.OPEN_WALLPAPERS,
+        GestureAction.EDIT_HOME,
         GestureAction.DEFAULT_PAGE,
         GestureAction.TOGGLE_DOCK,
         GestureAction.TOGGLE_STATUS_BAR,

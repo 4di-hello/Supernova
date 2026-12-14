@@ -29,6 +29,11 @@ enum class GestureAction {
     OPEN_DRAWER,
     EXPAND_NOTIFICATIONS,
     OPEN_SETTINGS,
+    // What a long press on the home screen offers: its Wallpapers chip, and
+    // the edit mode itself (zoomed pages, home-page marker, the widget and
+    // shortcut sheet).
+    OPEN_WALLPAPERS,
+    EDIT_HOME,
     LOCK_SCREEN,
     DEFAULT_PAGE,
     OPEN_SEARCH,

@@ -5,10 +5,13 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import com.supernova.launcher.data.IconNormalizer
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.gesture.BoundDirections
+import kotlin.math.sqrt
 
 // Directional marks around an icon that has 4-way swipe actions bound to it,
 // drawn as its foreground so they cost no layout and never shift labels.
@@ -34,32 +37,44 @@ class SwipeIndicatorDrawable(
     private val thickness = THICKNESS_DP * density
     private val inset = INSET_DP * density
     private val rect = RectF()
+    private var visible = 1f
+    private var round = false
+    private var bars: List<IndicatorGeometry.Bar> = emptyList()
 
-    override fun draw(canvas: Canvas) {
-        val b = bounds
-        if (b.isEmpty) return
-        val span = minOf(b.width(), b.height()) / BAR_FRACTION
-        if (directions.up) {
-            drawBar(canvas, b.exactCenterX() - span / 2f, b.top + inset, span, thickness)
-        }
-        if (directions.down) {
-            drawBar(canvas, b.exactCenterX() - span / 2f, b.bottom - thickness - inset, span, thickness)
-        }
-        if (directions.left) {
-            drawBar(canvas, b.left + inset, b.exactCenterY() - span / 2f, thickness, span)
-        }
-        if (directions.right) {
-            drawBar(canvas, b.right - thickness - inset, b.exactCenterY() - span / 2f, thickness, span)
+    // Sets the marks on `icon`'s visible edge; no icon (not rendered yet)
+    // leaves them on the view's.
+    fun fit(icon: Drawable?) {
+        val footprint = icon?.let { IconNormalizer.footprint(it, MEASURE_PX, SOLID_ALPHA) }
+        visible = footprint?.box?.coerceIn(MIN_VISIBLE, 1f) ?: 1f
+        round = footprint?.round == true
+        layout(bounds)
+        invalidateSelf()
+    }
+
+    override fun onBoundsChange(bounds: Rect) {
+        layout(bounds)
+    }
+
+    private fun layout(b: Rect) {
+        bars = if (b.isEmpty) {
+            emptyList()
+        } else {
+            IndicatorGeometry.bars(
+                b.exactCenterX(), b.exactCenterY(), minOf(b.width(), b.height()).toFloat(),
+                directions, thickness, inset, visible, round
+            )
         }
     }
 
-    private fun drawBar(canvas: Canvas, left: Float, top: Float, width: Float, height: Float) {
-        rect.set(left, top, left + width, top + height)
-        val radius = thickness / 2f
-        canvas.drawRoundRect(
-            rect.left, rect.top + inset, rect.right, rect.bottom + inset, radius, radius, shadow
-        )
-        canvas.drawRoundRect(rect, radius, radius, paint)
+    override fun draw(canvas: Canvas) {
+        for (bar in bars) {
+            rect.set(bar.left, bar.top, bar.right, bar.bottom)
+            val radius = thickness / 2f
+            canvas.drawRoundRect(
+                rect.left, rect.top + inset, rect.right, rect.bottom + inset, radius, radius, shadow
+            )
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
     }
 
     override fun setAlpha(alpha: Int) {
@@ -81,6 +96,55 @@ class SwipeIndicatorDrawable(
         private const val SHADOW_ALPHA = 90
         private const val THICKNESS_DP = 2f
         private const val INSET_DP = 1f
-        private const val BAR_FRACTION = 3f
+        // Measuring draws the icon this small; a soft shadow under 50% opaque
+        // is not the icon's edge.
+        private const val MEASURE_PX = 48
+        private const val SOLID_ALPHA = 128
+        private const val MIN_VISIBLE = 0.3f
+    }
+}
+
+// Where the bars go, as plain numbers so a test can check them. The art spans
+// `visible` of a `side` square centred on (cx, cy); one that is `round` falls
+// away from a bar's ends, so the bar sits that much further in.
+internal object IndicatorGeometry {
+    class Bar(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    private const val BAR_FRACTION = 3f
+
+    @Suppress("LongParameterList")
+    fun bars(
+        cx: Float,
+        cy: Float,
+        side: Float,
+        directions: BoundDirections,
+        thickness: Float,
+        inset: Float,
+        visible: Float,
+        round: Boolean
+    ): List<Bar> {
+        val art = side * visible
+        val half = art / 2f
+        val span = art / BAR_FRACTION
+        val reach = span / 2f
+        val edge = inset + if (round) half - sqrt(half * half - reach * reach) else 0f
+        return buildList {
+            if (directions.up) {
+                val top = cy - half + edge
+                add(Bar(cx - span / 2f, top, cx + span / 2f, top + thickness))
+            }
+            if (directions.down) {
+                val bottom = cy + half - edge
+                add(Bar(cx - span / 2f, bottom - thickness, cx + span / 2f, bottom))
+            }
+            if (directions.left) {
+                val left = cx - half + edge
+                add(Bar(left, cy - span / 2f, left + thickness, cy + span / 2f))
+            }
+            if (directions.right) {
+                val right = cx + half - edge
+                add(Bar(right - thickness, cy - span / 2f, right, cy + span / 2f))
+            }
+        }
     }
 }

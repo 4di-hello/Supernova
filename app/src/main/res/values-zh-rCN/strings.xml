@@ -851,6 +851,8 @@
     <string name="action_toggle_dock">显示/隐藏 Dock 栏</string>
     <string name="action_jump_to_page">跳转到指定页面</string>
     <string name="action_desktop_previews">主屏幕预览</string>
+    <string name="action_open_wallpapers">壁纸</string>
+    <string name="action_edit_home">编辑主屏幕</string>
     <string name="action_open_feed">信息流页面</string>
     <string name="action_voice_search">语音搜索</string>
     <string name="action_private_space">私密空间</string>

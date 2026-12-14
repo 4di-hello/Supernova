@@ -887,6 +887,8 @@
     <string name="action_toggle_dock">Mostra/nascondi dock</string>
     <string name="action_jump_to_page">Vai a una pagina</string>
     <string name="action_desktop_previews">Anteprime delle pagine</string>
+    <string name="action_open_wallpapers">Sfondi</string>
+    <string name="action_edit_home">Modifica schermata Home</string>
     <string name="action_open_feed">Pagina del feed</string>
     <string name="action_voice_search">Ricerca vocale</string>
     <string name="action_private_space">Spazio privato</string>

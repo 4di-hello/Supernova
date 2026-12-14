@@ -45,6 +45,9 @@ class ActionRunner(
         // The dock's middle page, the one Home brings back.
         fun showMainDockPage()
         fun showDesktopPreviews()
+        fun openWallpapers()
+        // The long-press edit mode of the home screen.
+        fun editHome()
         fun openFeed()
         // The private space card, grown out of anchor (the action's home
         // icon) or, with none, from the middle of the home screen.
@@ -85,6 +88,14 @@ class ActionRunner(
             }
             GestureAction.OPEN_SETTINGS -> {
                 activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                true
+            }
+            GestureAction.OPEN_WALLPAPERS -> {
+                host.openWallpapers()
+                true
+            }
+            GestureAction.EDIT_HOME -> {
+                host.editHome()
                 true
             }
             GestureAction.LOCK_SCREEN -> lockScreen()

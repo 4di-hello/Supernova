@@ -183,7 +183,7 @@ class FolderMemberAdapter(
                 binding.root.resources.displayMetrics.density,
                 SwipeIndicatorDrawable.color(labelPrefs, binding.label.currentTextColor),
                 bound
-            )
+            ).also { it.fit(binding.icon.drawable) }
         }
     }
 }

@@ -929,6 +929,8 @@
     <string name="action_toggle_dock">Dock ein-/ausblenden</string>
     <string name="action_jump_to_page">Zu einer Seite springen</string>
     <string name="action_desktop_previews">Seitenübersicht</string>
+    <string name="action_open_wallpapers">Hintergründe</string>
+    <string name="action_edit_home">Homescreen bearbeiten</string>
     <string name="action_open_feed">Feed-Seite</string>
     <string name="action_voice_search">Sprachsuche</string>
     <string name="action_private_space">Vertrauliches Profil</string>

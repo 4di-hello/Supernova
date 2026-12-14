@@ -64,6 +64,8 @@ object EnumLabels {
         GestureAction.OPEN_DRAWER -> R.string.action_open_drawer
         GestureAction.EXPAND_NOTIFICATIONS -> R.string.action_expand_notifications
         GestureAction.OPEN_SETTINGS -> R.string.action_open_settings
+        GestureAction.OPEN_WALLPAPERS -> R.string.action_open_wallpapers
+        GestureAction.EDIT_HOME -> R.string.action_edit_home
         GestureAction.LOCK_SCREEN -> R.string.action_lock_screen
         GestureAction.DEFAULT_PAGE -> R.string.action_default_page
         GestureAction.OPEN_SEARCH -> R.string.action_open_search

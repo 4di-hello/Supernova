@@ -39,6 +39,19 @@ class ActionShortcutTest {
         assert(GestureAction.LAUNCH_FOLDER_ITEM !in ActionShortcut.choices)
     }
 
+    // What a long press on the home screen offers can be bound anywhere a
+    // launcher action can: a swipe on an icon, a gesture, a home shortcut.
+    @Test
+    fun homeScreenLongPressActionsAreSelectable() {
+        for (action in listOf(GestureAction.OPEN_WALLPAPERS, GestureAction.EDIT_HOME)) {
+            assert(action in ActionShortcut.choices)
+            assert(action in ActionShortcut.homeChoices)
+            assert(action in GestureDefaults.pickerActions)
+            assert(!action.needsPayload)
+            assertEquals(action, ActionShortcut.decode(ActionShortcut.encode(action))?.action)
+        }
+    }
+
     @Test
     fun decodeReturnsNullForForeignUris() {
         assertNull(ActionShortcut.decode(null))

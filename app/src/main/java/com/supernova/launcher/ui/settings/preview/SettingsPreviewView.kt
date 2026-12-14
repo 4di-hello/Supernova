@@ -507,7 +507,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                 resources.displayMetrics.density,
                 markColor,
                 com.supernova.launcher.gesture.BoundDirections(up = true, down = true)
-            )
+            ).also { it.fit(swipeIcon?.drawable) }
         } else {
             null
         }
