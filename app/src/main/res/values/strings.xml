@@ -1399,4 +1399,14 @@
     <string name="biometric_unlock_desktop_summary">Ask for biometrics or screen lock before unlocking a locked home screen</string>
     <string name="biometric_lock_hidden_apps">Lock Hidden apps</string>
     <string name="biometric_lock_hidden_apps_summary">Require biometrics or screen lock to open the Hidden apps list</string>
+    <!-- Local Smartspace / At-a-Glance (offline + Breezy Weather bridge) -->
+    <string name="smartspace_section">At a glance (offline)</string>
+    <string name="smartspace_enabled">Show At a glance banner</string>
+    <string name="smartspace_enabled_summary">Show date, local weather, calendar events, and active media at the top of the home screen</string>
+    <string name="smartspace_show_weather">Breezy Weather updates</string>
+    <string name="smartspace_show_weather_summary">Receive local weather broadcasts from Breezy Weather (offline, no internet permission)</string>
+    <string name="smartspace_show_calendar">Next calendar event</string>
+    <string name="smartspace_show_calendar_summary">Show your next upcoming local calendar event when calendar access is granted</string>
+    <string name="smartspace_show_media">Now playing</string>
+    <string name="smartspace_show_media_summary">Show active media playback when notification access is enabled</string>
 </resources>

@@ -609,6 +609,31 @@ object SettingsCatalogue {
                     },
                     onClick = actions.openFocusProfiles
                 ),
+                SettingItem.Header(R.string.smartspace_section),
+                SettingItem.Toggle(
+                    R.string.smartspace_enabled,
+                    get = { it.smartspaceEnabled },
+                    set = { viewModel.set(Pref.smartspaceEnabled, it) },
+                    subtitle = R.string.smartspace_enabled_summary
+                ),
+                SettingItem.Toggle(
+                    R.string.smartspace_show_weather,
+                    get = { it.smartspaceShowWeather },
+                    set = { viewModel.set(Pref.smartspaceShowWeather, it) },
+                    subtitle = R.string.smartspace_show_weather_summary
+                ),
+                SettingItem.Toggle(
+                    R.string.smartspace_show_calendar,
+                    get = { it.smartspaceShowCalendar },
+                    set = { viewModel.set(Pref.smartspaceShowCalendar, it) },
+                    subtitle = R.string.smartspace_show_calendar_summary
+                ),
+                SettingItem.Toggle(
+                    R.string.smartspace_show_media,
+                    get = { it.smartspaceShowMedia },
+                    set = { viewModel.set(Pref.smartspaceShowMedia, it) },
+                    subtitle = R.string.smartspace_show_media_summary
+                ),
                 // Moving and removing things on the home screen.
                 SettingItem.Header(R.string.group_editing),
                 SettingItem.Toggle(

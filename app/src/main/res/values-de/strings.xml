@@ -1238,4 +1238,14 @@
     <string name="biometric_unlock_desktop_summary">Biometrie oder Displaysperre vor dem Entsperren eines gesperrten Startbildschirms abfragen</string>
     <string name="biometric_lock_hidden_apps">Ausgeblendete Apps sperren</string>
     <string name="biometric_lock_hidden_apps_summary">Biometrie oder Displaysperre beim Öffnen der Liste ausgeblendeter Apps verlangen</string>
+    <!-- Lokales Smartspace / Auf einen Blick (offline + Breezy Weather) -->
+    <string name="smartspace_section">Auf einen Blick (offline)</string>
+    <string name="smartspace_enabled">„Auf einen Blick“-Banner anzeigen</string>
+    <string name="smartspace_enabled_summary">Datum, lokales Wetter, Kalendereinträge und laufende Medien oben auf dem Startbildschirm anzeigen</string>
+    <string name="smartspace_show_weather">Breezy-Weather-Updates</string>
+    <string name="smartspace_show_weather_summary">Lokale Wetter-Broadcasts von Breezy Weather empfangen (offline, ohne Internetberechtigung)</string>
+    <string name="smartspace_show_calendar">Nächster Kalendereintrag</string>
+    <string name="smartspace_show_calendar_summary">Zeigt den nächsten lokalen Termin an, wenn Kalenderzugriff erteilt wurde</string>
+    <string name="smartspace_show_media">Aktuelle Wiedergabe</string>
+    <string name="smartspace_show_media_summary">Zeigt laufende Medienwiedergabe an, wenn Benachrichtigungszugriff aktiv ist</string>
 </resources>

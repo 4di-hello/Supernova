@@ -167,7 +167,11 @@ class BackupRoundTripTest {
         externalBackupKeep = 10,
         activeFocusProfile = "work",
         biometricLockHiddenApps = true,
-        biometricUnlockDesktop = true
+        biometricUnlockDesktop = true,
+        smartspaceEnabled = true,
+        smartspaceShowWeather = false,
+        smartspaceShowCalendar = false,
+        smartspaceShowMedia = false
     )
 
     // A pinned app shortcut with its own Edit: hidden label and a picked

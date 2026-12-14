@@ -385,6 +385,10 @@ object Pref {
     val activeFocusProfile = text("active_focus_profile")
     val biometricLockHiddenApps = bool("biometric_lock_hidden_apps")
     val biometricUnlockDesktop = bool("biometric_unlock_desktop")
+    val smartspaceEnabled = bool("smartspace_enabled")
+    val smartspaceShowWeather = bool("smartspace_show_weather")
+    val smartspaceShowCalendar = bool("smartspace_show_calendar")
+    val smartspaceShowMedia = bool("smartspace_show_media")
     val labsExportPng = bool("labs_export_png")
     val labsBigGrid = bool("labs_big_grid")
 

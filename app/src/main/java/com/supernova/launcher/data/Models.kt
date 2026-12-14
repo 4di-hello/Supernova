@@ -681,7 +681,13 @@ data class LauncherPrefs(
     // Require biometric / device unlock before opening Hidden apps settings or
     // unlocking a locked desktop layout.
     val biometricLockHiddenApps: Boolean = false,
-    val biometricUnlockDesktop: Boolean = false
+    val biometricUnlockDesktop: Boolean = false,
+    // Offline At-a-Glance / Smartspace header (date, Breezy Weather local
+    // broadcast, CalendarContract, and active MediaSession). Off by default.
+    val smartspaceEnabled: Boolean = false,
+    val smartspaceShowWeather: Boolean = true,
+    val smartspaceShowCalendar: Boolean = true,
+    val smartspaceShowMedia: Boolean = true
 )
 
 object BadgeLimits {
