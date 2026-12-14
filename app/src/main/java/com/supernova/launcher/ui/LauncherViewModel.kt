@@ -1258,6 +1258,26 @@ class LauncherViewModel(
         persist { repository.deleteFocusProfile(profileId) }
     }
 
+    private val activeWidgetStackIndex = mutableMapOf<String, Int>()
+
+    fun activeWidgetStacks(): Map<String, Int> = activeWidgetStackIndex.toMap()
+
+    fun cycleWidgetStack(item: LauncherItem) {
+        val stackId = item.stackId ?: return
+        val members = com.supernova.launcher.widget.WidgetStacks.membersOf(state.value.model.items, stackId)
+        if (members.size <= 1) return
+        activeWidgetStackIndex[stackId] = com.supernova.launcher.widget.WidgetStacks.nextIndex(members, item.id)
+    }
+
+    fun stackWidgets(hostId: String, guestId: String) =
+        persist { repository.stackWidgets(hostId, guestId) }
+
+    fun unstackWidget(itemId: String) =
+        persist { repository.unstackWidget(itemId) }
+
+    fun setWidgetStackSchedule(itemId: String, schedule: String?) =
+        persist { repository.setWidgetStackSchedule(itemId, schedule) }
+
     // visibleApps() with each app's key beside it, by position.
     private fun visibleAppKeys(): Pair<List<LaunchableApp>, List<String>> {
         val apps = visibleApps()
@@ -1370,6 +1390,9 @@ class LauncherViewModel(
 
     fun setFolderHideLabel(folderId: String, hide: Boolean) =
         persist { repository.setFolderHideLabel(folderId, hide) }
+
+    fun setFolderLocked(folderId: String, locked: Boolean) =
+        persist { repository.setFolderLocked(folderId, locked) }
 
     // As a custom icon does, this makes a smart folder the user's.
     fun setGroupHideLabel(id: String, hide: Boolean) = editGroup(id) { it.copy(hideLabel = hide, smart = false) }

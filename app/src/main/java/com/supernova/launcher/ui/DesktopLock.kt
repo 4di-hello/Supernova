@@ -37,15 +37,32 @@ object DesktopLock {
         }
         Snackbar.make(host, R.string.desktop_locked_toast, Snackbar.LENGTH_LONG)
             .setAction(R.string.desktop_unlock) {
-                val relocks = unlock(viewModel)
-                Toast.makeText(
-                    context,
-                    if (relocks) R.string.desktop_unlocked_until_launch else R.string.desktop_unlocked_toast,
-                    Toast.LENGTH_SHORT
-                ).show()
+                requestUnlock(context, viewModel) { relocks ->
+                    Toast.makeText(
+                        context,
+                        if (relocks) R.string.desktop_unlocked_until_launch else R.string.desktop_unlocked_toast,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
             .overOverlays(host)
             .show()
+    }
+
+    fun requestUnlock(
+        context: Context,
+        viewModel: LauncherViewModel,
+        onUnlocked: (relocks: Boolean) -> Unit
+    ) {
+        com.supernova.launcher.security.BiometricGate.authenticate(
+            context = context,
+            title = context.getString(R.string.desktop_unlock),
+            subtitle = context.getString(R.string.biometric_desktop_unlock_subtitle),
+            scopeKey = "desktop_unlock",
+            required = viewModel.state.value.prefs.biometricUnlockDesktop
+        ) {
+            onUnlocked(unlock(viewModel))
+        }
     }
 
     // Unlocks for a change made now; true when Relock automatically will
@@ -60,6 +77,7 @@ object DesktopLock {
     // An app was opened or the screen went off: a layout unlocked with
     // Relock automatically on locks again.
     fun relockIfPending(viewModel: LauncherViewModel) {
+        com.supernova.launcher.security.BiometricGate.clearUnlocks()
         if (!relockPending) return
         relockPending = false
         if (!viewModel.state.value.prefs.desktopLocked) viewModel.set(Pref.desktopLocked, true)

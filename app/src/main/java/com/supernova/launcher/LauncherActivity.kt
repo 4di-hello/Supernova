@@ -163,6 +163,7 @@ class LauncherActivity :
         private set
     private lateinit var search: SearchController
     private lateinit var feed: FeedController
+    private lateinit var smartspace: com.supernova.launcher.smartspace.SmartspaceController
     // Swipe-up drawer pull (a finger-tracking open): armed on a down
     // that may become a swipe-up, active once it does. See trackDrawerPull.
     private var drawerPullArmed = false
@@ -750,6 +751,9 @@ class LauncherActivity :
         setupDrawer()
         setupSearch()
         setupFeed()
+        smartspace = com.supernova.launcher.smartspace.SmartspaceController(
+            this, lifecycleScope, binding.smartspaceBanner
+        )
         setupDock()
         drag = LiveDragController(binding, viewModel, host = this, drops = workspaceDrops)
         setupEditMode()
@@ -1048,6 +1052,7 @@ class LauncherActivity :
 
     private fun redrawForNewDay() {
         iconsDrawnFor = java.time.LocalDate.now()
+        if (::smartspace.isInitialized) smartspace.refreshDate()
         // Only date icons change with the day. Without any, there is
         // nothing to redraw: this rebound every page on the morning's first
         // return home.
@@ -1106,6 +1111,7 @@ class LauncherActivity :
         MainStallWatch.start()
         startedSinceResume = true
         widgets.startListening()
+        if (::smartspace.isInitialized) smartspace.onStart()
         // A backup or crash log shared from Settings an hour ago is done with.
         lifecycleScope.launch(Dispatchers.IO) {
             runLogged("clear old shares") { com.supernova.launcher.data.ShareStaging.pruneStale(this@LauncherActivity) }
@@ -1134,6 +1140,7 @@ class LauncherActivity :
         launchPrelude.clear()
         if (::drag.isInitialized) drag.cancel()
         if (!viewModel.state.value.prefs.dockRememberPosition) showMainDockPage(animate = false)
+        if (::smartspace.isInitialized) smartspace.onStop()
         widgets.stopListening()
         runCatching { unregisterReceiver(dateChangeReceiver) }
         MainStallWatch.stop()
@@ -1588,7 +1595,9 @@ class LauncherActivity :
     }
 
     private fun setupWorkspace() {
-        workspaceAdapter = WorkspacePagerAdapter(this)
+        workspaceAdapter = WorkspacePagerAdapter(this).apply {
+            activeWidgetStacks = viewModel::activeWidgetStacks
+        }
         binding.workspacePager.adapter = workspaceAdapter
         // Build the neighbour page before the fling starts instead of during
         // it, and stop the default cross-fade on page rebinds.
@@ -1879,7 +1888,10 @@ class LauncherActivity :
     // refreshes the still-open feed so the card upgrades in place.
     private val requestFeedCalendarPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted && ::feed.isInitialized) feed.refreshSources()
+            if (granted) {
+                if (::feed.isInitialized) feed.refreshSources()
+                if (::smartspace.isInitialized) smartspace.refreshCalendar()
+            }
         }
 
     private val requestFeedContactsPermission =
@@ -2713,6 +2725,24 @@ class LauncherActivity :
         applyDockChrome(viewModel.state.value.prefs)
     }
 
+    private fun applySmartspaceChrome(prefs: LauncherPrefs, topOffset: Int): Int {
+        if (::smartspace.isInitialized) smartspace.sync(prefs)
+        if (!prefs.smartspaceEnabled) {
+            binding.smartspaceBanner.visibility = View.GONE
+            return 0
+        }
+        binding.smartspaceBanner.visibility = View.VISIBLE
+        binding.smartspaceBanner.applyTextColor(
+            LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
+        )
+        binding.smartspaceBanner.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = topOffset
+            leftMargin = systemInsets.left + dp(SIDE_BY_SIDE_GAP_DP)
+            rightMargin = systemInsets.right + dp(SIDE_BY_SIDE_GAP_DP)
+        }
+        return dp(SMARTSPACE_RESERVE_DP)
+    }
+
     private fun applyDockChrome(prefs: LauncherPrefs) {
         val key = listOf(
             prefs.dockEnabled, prefs.dockBgStyle, prefs.dockBgOpacity, prefs.dockBgRadius, prefs.dockBgBlur,
@@ -2727,6 +2757,8 @@ class LauncherActivity :
             prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
             swipeArrowWanted(prefs), prefs.labelColor,
             prefs.pageIndicatorStyle != IndicatorStyle.NONE, prefs.desktopPaddingV,
+            prefs.smartspaceEnabled, prefs.smartspaceShowWeather, prefs.smartspaceShowCalendar,
+            prefs.smartspaceShowMedia,
             systemInsets, dockHeightPx, isLandscape,
             // The corners a behind-nav dock takes, and the icons it keeps clear of them.
             screenCorners, dockIconBoxPx(prefs)
@@ -2906,7 +2938,8 @@ class LauncherActivity :
         }
         val pagerParams = binding.workspacePager.layoutParams as ViewGroup.MarginLayoutParams
         pagerParams.bottomMargin = chrome.pagerBottom
-        pagerParams.topMargin = topBar?.pagerTop ?: systemInsets.top
+        val topOffset = topBar?.pagerTop ?: systemInsets.top
+        pagerParams.topMargin = topOffset + applySmartspaceChrome(prefs, topOffset)
         pagerParams.leftMargin = systemInsets.left
         pagerParams.rightMargin = systemInsets.right
         binding.workspacePager.layoutParams = pagerParams
@@ -3949,6 +3982,15 @@ class LauncherActivity :
                 addExportPngRow(menu, anchor, item.label)
             }
             ItemType.WIDGET -> {
+                com.supernova.launcher.ui.WidgetStackMenus.addRows(
+                    context = this,
+                    menu = menu,
+                    item = item,
+                    locked = locked,
+                    viewModel = viewModel,
+                    labelOf = { w -> w.appWidgetId?.let(widgets::label) ?: w.label.ifEmpty { w.id } },
+                    onCycled = { workspaceAdapter.invalidateAll() }
+                )
                 if (!locked) {
                     menu.addRow(getString(R.string.widget_resize), R.drawable.ic_menu_resize) {
                         widgets.showResizeFrame(item, anchor)
@@ -4733,7 +4775,18 @@ class LauncherActivity :
     private fun onFolderTouched(folder: LauncherItem, down: Boolean) =
         folderPopup.onFolderTouched(if (down) viewModel.folderMembers(folder.id).size else 0, down)
 
+    private fun gateLockedFolder(folder: LauncherItem, onAllowed: () -> Unit): Boolean =
+        com.supernova.launcher.security.BiometricGate.intercept(
+            context = this,
+            title = shownFolderName(folder.label),
+            subtitle = getString(R.string.biometric_folder_subtitle),
+            scopeKey = "folder:${folder.id}",
+            required = folder.locked,
+            onAllowed = onAllowed
+        )
+
     private fun showFolderPopup(anchor: View, folder: LauncherItem) {
+        if (gateLockedFolder(folder) { showFolderPopup(anchor, folder) }) return
         var folderAdapter: FolderMemberAdapter? = null
         var popup: android.widget.PopupWindow? = null
         // Moving an app inside the card, before it is taken out past the
@@ -4897,6 +4950,7 @@ class LauncherActivity :
     // members move out to a free workspace cell (or are removed when no page
     // has room).
     private fun showFolderChecklist(folder: LauncherItem) {
+        if (gateLockedFolder(folder) { showFolderChecklist(folder) }) return
         val apps = viewModel.visibleApps()
         if (apps.isEmpty()) return
         fun keyOf(pkg: String?, cls: String?, serial: Long) = "$serial/$pkg/$cls"
@@ -5683,6 +5737,7 @@ class LauncherActivity :
     // A folder's own swipe: the app at [index] in the order the folder shows.
     // A position it no longer has opens the folder, as the tap above does.
     private fun launchFolderItem(folder: LauncherItem, index: Int, anchor: View?) {
+        if (gateLockedFolder(folder) { launchFolderItem(folder, index, anchor) }) return
         val member = viewModel.folderMembers(folder.id).getOrNull(index)
         if (member == null) {
             showFolderPopup(anchor ?: binding.root, folder)
@@ -6065,5 +6120,6 @@ class LauncherActivity :
         private const val DOCK_SLOT_TIGHT_EXTRA_DP = 8
 
         private const val WALLPAPER_ZOOM_MS = 250L
+        private const val SMARTSPACE_RESERVE_DP = 60
     }
 }

@@ -115,7 +115,15 @@ data class LauncherItem(
     // Folders only, Edit's Hide label: the icon shows no label. The name
     // stays, for the open folder, search and screen readers. Apps and
     // shortcuts keep theirs in appEdit and shortcutEdit.
-    val hideLabel: Boolean = false
+    val hideLabel: Boolean = false,
+    // Widgets only: optional stack grouping multiple widgets into one
+    // workspace slot, order within the stack, and optional "HH:MM-HH:MM"
+    // active time window for automatic surfacing.
+    val stackId: String? = null,
+    val stackIndex: Int = 0,
+    val stackSchedule: String? = null,
+    // Folders only: require biometric or device-credential unlock to open.
+    val locked: Boolean = false
 ) {
     // The label as drawn under the icon. A folder's hidden one is blank, not
     // gone, so it keeps its line and the icon stays level with its row.
@@ -677,7 +685,17 @@ data class LauncherPrefs(
     val externalBackupInterval: ExternalBackupInterval = ExternalBackupInterval.OFF,
     val externalBackupKeep: Int = 5,
     // Active FocusProfile.id; "" = normal mode (no profile active).
-    val activeFocusProfile: String = ""
+    val activeFocusProfile: String = "",
+    // Require biometric / device unlock before opening Hidden apps settings or
+    // unlocking a locked desktop layout.
+    val biometricLockHiddenApps: Boolean = false,
+    val biometricUnlockDesktop: Boolean = false,
+    // Offline At-a-Glance / Smartspace header (date, Breezy Weather local
+    // broadcast, CalendarContract, and active MediaSession). Off by default.
+    val smartspaceEnabled: Boolean = false,
+    val smartspaceShowWeather: Boolean = true,
+    val smartspaceShowCalendar: Boolean = true,
+    val smartspaceShowMedia: Boolean = true
 )
 
 object BadgeLimits {

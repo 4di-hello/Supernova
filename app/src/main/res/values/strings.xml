@@ -471,6 +471,14 @@
     <string name="focus_profile_on_toast">Focus profile active: %1$s</string>
     <string name="focus_profile_off_toast">Focus profile off</string>
     <string name="focus_profile_limit_reached">Maximum number of focus profiles reached</string>
+    <string name="widget_stack_next">Next widget (%1$d/%2$d)</string>
+    <string name="widget_stack_add">Stack with widget…</string>
+    <string name="widget_stack_unstack">Unstack widget</string>
+    <string name="widget_stack_schedule">Widget schedule</string>
+    <string name="widget_schedule_morning">Morning (06:00–12:00)</string>
+    <string name="widget_schedule_work">Work (09:00–17:00)</string>
+    <string name="widget_schedule_evening">Evening (18:00–23:00)</string>
+    <string name="widget_schedule_night">Night (22:00–06:00)</string>
     <string name="restore_backup_q">Restore this backup?</string>
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup. Your other settings stay. Your current setup is saved under Automatic backups first.</string>
@@ -1379,4 +1387,26 @@
     <string name="icon_swipes_app_default">App default</string>
     <string name="icon_swipes_cleared">Removed</string>
     <string name="icon_swipes_tap_to_clear">Tap a row to remove it</string>
+    <!-- Biometric and device-credential gates -->
+    <string name="folder_lock_biometric">Lock with biometrics</string>
+    <string name="folder_lock_biometric_summary">Require fingerprint, face, or screen lock to open this folder</string>
+    <string name="biometric_folder_subtitle">Verify to open this folder</string>
+    <string name="biometric_hidden_apps_subtitle">Verify to view or edit hidden apps</string>
+    <string name="biometric_desktop_unlock_subtitle">Verify to unlock the home screen layout</string>
+    <string name="biometric_no_lock_screen">No device screen lock set — continuing unlocked</string>
+    <string name="biometric_unavailable">Biometric verification is unavailable on this device</string>
+    <string name="biometric_unlock_desktop">Require unlock for layout</string>
+    <string name="biometric_unlock_desktop_summary">Ask for biometrics or screen lock before unlocking a locked home screen</string>
+    <string name="biometric_lock_hidden_apps">Lock Hidden apps</string>
+    <string name="biometric_lock_hidden_apps_summary">Require biometrics or screen lock to open the Hidden apps list</string>
+    <!-- Local Smartspace / At-a-Glance (offline + Breezy Weather bridge) -->
+    <string name="smartspace_section">At a glance (offline)</string>
+    <string name="smartspace_enabled">Show At a glance banner</string>
+    <string name="smartspace_enabled_summary">Show date, local weather, calendar events, and active media at the top of the home screen</string>
+    <string name="smartspace_show_weather">Breezy Weather updates</string>
+    <string name="smartspace_show_weather_summary">Receive local weather broadcasts from Breezy Weather (offline, no internet permission)</string>
+    <string name="smartspace_show_calendar">Next calendar event</string>
+    <string name="smartspace_show_calendar_summary">Show your next upcoming local calendar event when calendar access is granted</string>
+    <string name="smartspace_show_media">Now playing</string>
+    <string name="smartspace_show_media_summary">Show active media playback when notification access is enabled</string>
 </resources>

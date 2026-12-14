@@ -165,7 +165,13 @@ class BackupRoundTripTest {
         labsBigGrid = true,
         externalBackupInterval = ExternalBackupInterval.WEEKLY,
         externalBackupKeep = 10,
-        activeFocusProfile = "work"
+        activeFocusProfile = "work",
+        biometricLockHiddenApps = true,
+        biometricUnlockDesktop = true,
+        smartspaceEnabled = true,
+        smartspaceShowWeather = false,
+        smartspaceShowCalendar = false,
+        smartspaceShowMedia = false
     )
 
     // A pinned app shortcut with its own Edit: hidden label and a picked
@@ -211,7 +217,7 @@ class BackupRoundTripTest {
                 cellX = 0,
                 cellY = 0,
                 label = "Games",
-                swipeToOpen = true
+                swipeToOpen = true, locked = true
             ),
             LauncherItem(
                 id = "widget",
@@ -220,7 +226,7 @@ class BackupRoundTripTest {
                 spanY = 2,
                 appWidgetId = 42,
                 widgetProvider = "com.w/com.w.Provider",
-                widgetPadding = 12
+                widgetPadding = 12, stackId = "stk-1", stackIndex = 1, stackSchedule = "09:00-17:00"
             ),
             // A launcher-action item and an activity item exercise the new
             // intentUri/iconBase64 fields through the backup round-trip.

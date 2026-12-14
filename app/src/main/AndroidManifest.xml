@@ -33,6 +33,9 @@
          posts one notification from Supernova itself; asked for from that
          row. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Optional biometric / device-credential gates for locked folders,
+         Hidden apps settings, and desktop unlock. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Feed page (Phase 7). Runtime-gated and requested contextually (feed
          settings rows, in-card grant buttons) - never at startup.
          READ_CALENDAR backs the upcoming-events card. -->

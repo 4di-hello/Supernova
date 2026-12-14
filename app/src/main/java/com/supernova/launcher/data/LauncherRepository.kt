@@ -577,7 +577,11 @@ class LauncherRepository(private val context: Context) {
             saved = true
             current.copy(
                 items = current.items.map {
-                    if (it.id == itemId) WorkspaceGeometry.widgetOn(it, area) else it
+                    if (it.id == itemId || (widget.stackId != null && it.stackId == widget.stackId)) {
+                        WorkspaceGeometry.widgetOn(it, area)
+                    } else {
+                        it
+                    }
                 }
             )
         }
@@ -586,15 +590,41 @@ class LauncherRepository(private val context: Context) {
 
     suspend fun setWidgetPadding(itemId: String, paddingDp: Int?) {
         mutate { current ->
+            val stackId = current.items.firstOrNull { it.id == itemId }?.stackId
             current.copy(
                 items = current.items.map {
-                    if (it.id == itemId && it.itemType == ItemType.WIDGET) {
+                    val sameTarget = it.id == itemId || (stackId != null && it.stackId == stackId)
+                    if (it.itemType == ItemType.WIDGET && sameTarget) {
                         it.copy(widgetPadding = paddingDp?.coerceIn(0, MAX_WIDGET_PADDING_DP))
                     } else {
                         it
                     }
                 }
             )
+        }
+    }
+
+    suspend fun stackWidgets(hostId: String, guestId: String) {
+        mutate { current ->
+            val newId = java.util.UUID.randomUUID().toString()
+            val updated = com.supernova.launcher.widget.WidgetStacks.stackTogether(
+                current.items, hostId, guestId, newId
+            )
+            current.copy(items = updated)
+        }
+    }
+
+    suspend fun unstackWidget(itemId: String) {
+        mutate { current ->
+            val updated = com.supernova.launcher.widget.WidgetStacks.unstack(current.items, itemId)
+            current.copy(items = updated)
+        }
+    }
+
+    suspend fun setWidgetStackSchedule(itemId: String, schedule: String?) {
+        mutate { current ->
+            val updated = com.supernova.launcher.widget.WidgetStacks.setSchedule(current.items, itemId, schedule)
+            current.copy(items = updated)
         }
     }
 
@@ -625,6 +655,16 @@ class LauncherRepository(private val context: Context) {
             current.copy(
                 items = current.items.map {
                     if (it.id == folderId && it.itemType == ItemType.FOLDER) it.copy(hideLabel = hide) else it
+                }
+            )
+        }
+    }
+
+    suspend fun setFolderLocked(folderId: String, locked: Boolean) {
+        mutate { current ->
+            current.copy(
+                items = current.items.map {
+                    if (it.id == folderId && it.itemType == ItemType.FOLDER) it.copy(locked = locked) else it
                 }
             )
         }

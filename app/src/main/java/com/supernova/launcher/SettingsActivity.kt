@@ -2439,12 +2439,20 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showHiddenAppsPicker() {
-        showAppChecklist(
+        com.supernova.launcher.security.BiometricGate.authenticate(
+            context = this,
             title = getString(R.string.hidden_apps),
-            apps = viewModel.state.value.apps,
-            checked = { viewModel.isAppHidden(it) },
-            onSave = { changes -> changes.forEach { (app, hidden) -> viewModel.setAppHidden(app, hidden) } }
-        )
+            subtitle = getString(R.string.biometric_hidden_apps_subtitle),
+            scopeKey = "hidden_apps",
+            required = viewModel.state.value.prefs.biometricLockHiddenApps
+        ) {
+            showAppChecklist(
+                title = getString(R.string.hidden_apps),
+                apps = viewModel.state.value.apps,
+                checked = { viewModel.isAppHidden(it) },
+                onSave = { changes -> changes.forEach { (app, hidden) -> viewModel.setAppHidden(app, hidden) } }
+            )
+        }
     }
 
     // The picker shows what a pack looks like rather than only naming

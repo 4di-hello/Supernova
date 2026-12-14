@@ -35,6 +35,16 @@
         android:layout_height="match_parent"
         android:layout_marginBottom="94dp" />
 
+    <!-- Offline At-a-Glance / Smartspace header: GONE by default; applyDockChrome
+         shows and positions it above workspacePager when smartspaceEnabled is on. -->
+    <com.supernova.launcher.ui.SmartspaceBannerView
+        android:id="@+id/smartspaceBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:minHeight="52dp"
+        android:visibility="gone" />
+
     <!-- Height is wrap_content, not a constant: an icon column is an icon box
          at the dock's scale plus however many label lines it needs, and a
          fixed height clipped both. setupDock reads the laid-out height back,

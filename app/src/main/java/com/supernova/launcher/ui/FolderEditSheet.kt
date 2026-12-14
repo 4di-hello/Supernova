@@ -45,7 +45,10 @@ object FolderEditSheet {
         hideAppRows(binding)
         bindIconRows(scope, viewModel, binding, icon, pickPhoto, folderApps(viewModel, folder))
         val isFolder = folder.itemType == ItemType.FOLDER
-        if (isFolder) bindHideLabel(binding, folder.hideLabel)
+        if (isFolder) {
+            bindHideLabel(binding, folder.hideLabel)
+            bindFolderLocked(binding, folder.locked)
+        }
         bindFolderSwipes(context, viewModel, binding, folder, isFolder, onEditSwipe)
 
         binding.cancelButton.setOnClickListener { dialog.dismiss() }
@@ -126,6 +129,21 @@ object FolderEditSheet {
         }
         val hideLabel = binding.hideLabelSwitch.isChecked
         if (isFolder && hideLabel != folder.hideLabel) viewModel.setFolderHideLabel(folder.id, hideLabel)
+        val locked = binding.folderLockedSwitch.isChecked
+        if (isFolder && locked != folder.locked) {
+            if (locked) {
+                viewModel.setFolderLocked(folder.id, true)
+            } else {
+                val context = binding.root.context
+                com.supernova.launcher.security.BiometricGate.authenticate(
+                    context = context,
+                    title = context.shownFolderName(folder.label),
+                    subtitle = context.getString(R.string.biometric_folder_subtitle),
+                    scopeKey = "folder:${folder.id}",
+                    required = true
+                ) { viewModel.setFolderLocked(folder.id, false) }
+            }
+        }
         if (icon.pack != original.pack || icon.name != original.name || icon.photo != original.photo) {
             if (icon.photo != null) {
                 viewModel.setFolderIcon(folder.id, null, null, icon.photo)
@@ -195,12 +213,19 @@ object FolderEditSheet {
         binding.hideLabelRow.setOnClickListener { binding.hideLabelSwitch.toggle() }
     }
 
+    private fun bindFolderLocked(binding: SheetAppEditBinding, locked: Boolean) {
+        binding.folderLockedRow.visibility = View.VISIBLE
+        binding.folderLockedSwitch.isChecked = locked
+        binding.folderLockedRow.setOnClickListener { binding.folderLockedSwitch.toggle() }
+    }
+
     // A folder's sheet keeps its name, icon and swipe rows, and a placed one
     // gets Hide label back (bindHideLabel); the preview, style and shape are
     // an app's.
     private fun hideAppRows(binding: SheetAppEditBinding) {
         binding.previewCard.visibility = View.GONE
         binding.hideLabelRow.visibility = View.GONE
+        binding.folderLockedRow.visibility = View.GONE
         binding.shapeRow.visibility = View.GONE
         binding.variantRow.visibility = View.GONE
         binding.resetButton.visibility = View.GONE

@@ -431,6 +431,14 @@
     <string name="focus_profile_on_toast">Fokus-Profil aktiv: %1$s</string>
     <string name="focus_profile_off_toast">Fokus-Profil deaktiviert</string>
     <string name="focus_profile_limit_reached">Maximale Anzahl an Fokus-Profilen erreicht</string>
+    <string name="widget_stack_next">Nächstes Widget (%1$d/%2$d)</string>
+    <string name="widget_stack_add">Mit Widget stapeln…</string>
+    <string name="widget_stack_unstack">Aus Stapel lösen</string>
+    <string name="widget_stack_schedule">Widget-Zeitplan</string>
+    <string name="widget_schedule_morning">Morgens (06:00–12:00)</string>
+    <string name="widget_schedule_work">Arbeit (09:00–17:00)</string>
+    <string name="widget_schedule_evening">Abends (18:00–23:00)</string>
+    <string name="widget_schedule_night">Nachts (22:00–06:00)</string>
     <string name="restore_backup_q">Diese Sicherung wiederherstellen?</string>
     <string name="import_confirm_own">Dein Startbildschirm und alle Einstellungen werden durch die aus der Sicherung ersetzt. Der aktuelle Stand wird vorher unter „Automatische Sicherungen“ gespeichert.</string>
     <string name="import_confirm_other">Dein Startbildschirm wird durch das Layout aus der Sicherung eines anderen Launchers ersetzt. Deine übrigen Einstellungen bleiben erhalten. Der aktuelle Stand wird vorher unter „Automatische Sicherungen“ gespeichert.</string>
@@ -1218,4 +1226,26 @@
     <string name="icon_swipes_app_default">App-Standard</string>
     <string name="icon_swipes_cleared">Entfernt</string>
     <string name="icon_swipes_tap_to_clear">Tippe auf eine Zeile, um sie zu entfernen</string>
+    <!-- Biometrie- und Gerätesperre -->
+    <string name="folder_lock_biometric">Mit Biometrie sperren</string>
+    <string name="folder_lock_biometric_summary">Fingerabdruck, Gesichtserkennung oder Displaysperre zum Öffnen verlangen</string>
+    <string name="biometric_folder_subtitle">Zum Öffnen dieses Ordners bestätigen</string>
+    <string name="biometric_hidden_apps_subtitle">Zum Anzeigen oder Bearbeiten ausgeblendeter Apps bestätigen</string>
+    <string name="biometric_desktop_unlock_subtitle">Zum Entsperren des Startbildschirm-Layouts bestätigen</string>
+    <string name="biometric_no_lock_screen">Keine Gerätesperre eingerichtet – ohne Sperre fortfahren</string>
+    <string name="biometric_unavailable">Biometrische Bestätigung ist auf diesem Gerät nicht verfügbar</string>
+    <string name="biometric_unlock_desktop">Layout-Entsperrung absichern</string>
+    <string name="biometric_unlock_desktop_summary">Biometrie oder Displaysperre vor dem Entsperren eines gesperrten Startbildschirms abfragen</string>
+    <string name="biometric_lock_hidden_apps">Ausgeblendete Apps sperren</string>
+    <string name="biometric_lock_hidden_apps_summary">Biometrie oder Displaysperre beim Öffnen der Liste ausgeblendeter Apps verlangen</string>
+    <!-- Lokales Smartspace / Auf einen Blick (offline + Breezy Weather) -->
+    <string name="smartspace_section">Auf einen Blick (offline)</string>
+    <string name="smartspace_enabled">„Auf einen Blick“-Banner anzeigen</string>
+    <string name="smartspace_enabled_summary">Datum, lokales Wetter, Kalendereinträge und laufende Medien oben auf dem Startbildschirm anzeigen</string>
+    <string name="smartspace_show_weather">Breezy-Weather-Updates</string>
+    <string name="smartspace_show_weather_summary">Lokale Wetter-Broadcasts von Breezy Weather empfangen (offline, ohne Internetberechtigung)</string>
+    <string name="smartspace_show_calendar">Nächster Kalendereintrag</string>
+    <string name="smartspace_show_calendar_summary">Zeigt den nächsten lokalen Termin an, wenn Kalenderzugriff erteilt wurde</string>
+    <string name="smartspace_show_media">Aktuelle Wiedergabe</string>
+    <string name="smartspace_show_media_summary">Zeigt laufende Medienwiedergabe an, wenn Benachrichtigungszugriff aktiv ist</string>
 </resources>
