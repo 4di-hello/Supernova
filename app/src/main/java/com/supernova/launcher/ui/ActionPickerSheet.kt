@@ -73,6 +73,8 @@ class ActionPickerSheet private constructor(
         val indent: Boolean = false,
         val bold: Boolean = false,
         val tag: String? = null,
+        // An app that opens to its shortcuts: null for any other row.
+        val open: Boolean? = null,
         val onClick: () -> Unit
     )
 
@@ -270,7 +272,7 @@ class ActionPickerSheet private constructor(
             val key = viewModel.hiddenKey(app)
             val isOpen = key == opened
             val head = Row(
-                viewModel.appCatalog().iconFor(app), app.label, bold = isOpen, tag = key
+                viewModel.appCatalog().iconFor(app), app.label, bold = isOpen, tag = key, open = isOpen
             ) { pickAppOrShortcut(app) }
             if (isOpen) listOf(head) + shortcutsUnder(app) else listOf(head)
         }
@@ -340,7 +342,8 @@ class ActionPickerSheet private constructor(
                 notifyDataSetChanged()
             }
 
-        class Holder(val root: LinearLayout, val icon: ImageView, val label: TextView) : RecyclerView.ViewHolder(root)
+        class Holder(val root: LinearLayout, val icon: ImageView, val label: TextView, val arrow: ImageView) :
+            RecyclerView.ViewHolder(root)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val context = parent.context
@@ -350,6 +353,11 @@ class ActionPickerSheet private constructor(
                 setTextColor(textColor)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            val arrow = ImageView(context).apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                setImageResource(R.drawable.ic_chevron_down)
+                imageTintList = android.content.res.ColorStateList.valueOf(context.getColor(R.color.textSecondary))
             }
             val root = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -372,12 +380,13 @@ class ActionPickerSheet private constructor(
                         marginStart = context.dp(LABEL_GAP_DP)
                     }
                 )
+                addView(arrow, LinearLayout.LayoutParams(context.dp(ARROW_DP), context.dp(ARROW_DP)))
             }
             root.layoutParams = RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            return Holder(root, icon, label)
+            return Holder(root, icon, label, arrow)
         }
 
         override fun getItemCount(): Int = rows.size
@@ -392,6 +401,8 @@ class ActionPickerSheet private constructor(
                 gutter + if (row.indent) context.dp(ROW_INDENT_DP) else 0,
                 holder.root.paddingTop, gutter, holder.root.paddingBottom
             )
+            holder.arrow.visibility = if (row.open == null) View.GONE else View.VISIBLE
+            holder.arrow.rotation = if (row.open == true) ARROW_UP_DEGREES else 0f
             holder.icon.setImageDrawable(row.icon)
             holder.root.setOnClickListener { row.onClick() }
         }
@@ -411,6 +422,8 @@ class ActionPickerSheet private constructor(
         private const val TAB_COUNT = 3
         private const val APPS_TAB = 1
         private const val ROW_INDENT_DP = 32
+        private const val ARROW_DP = 24
+        private const val ARROW_UP_DEGREES = 180f
 
         @Suppress("LongParameterList")
         fun show(
