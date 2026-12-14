@@ -165,7 +165,9 @@ class BackupRoundTripTest {
         labsBigGrid = true,
         externalBackupInterval = ExternalBackupInterval.WEEKLY,
         externalBackupKeep = 10,
-        activeFocusProfile = "work"
+        activeFocusProfile = "work",
+        biometricLockHiddenApps = true,
+        biometricUnlockDesktop = true
     )
 
     // A pinned app shortcut with its own Edit: hidden label and a picked
@@ -211,7 +213,7 @@ class BackupRoundTripTest {
                 cellX = 0,
                 cellY = 0,
                 label = "Games",
-                swipeToOpen = true
+                swipeToOpen = true, locked = true
             ),
             LauncherItem(
                 id = "widget",

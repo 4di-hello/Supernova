@@ -121,7 +121,9 @@ data class LauncherItem(
     // active time window for automatic surfacing.
     val stackId: String? = null,
     val stackIndex: Int = 0,
-    val stackSchedule: String? = null
+    val stackSchedule: String? = null,
+    // Folders only: require biometric or device-credential unlock to open.
+    val locked: Boolean = false
 ) {
     // The label as drawn under the icon. A folder's hidden one is blank, not
     // gone, so it keeps its line and the icon stays level with its row.
@@ -675,7 +677,11 @@ data class LauncherPrefs(
     val externalBackupInterval: ExternalBackupInterval = ExternalBackupInterval.OFF,
     val externalBackupKeep: Int = 5,
     // Active FocusProfile.id; "" = normal mode (no profile active).
-    val activeFocusProfile: String = ""
+    val activeFocusProfile: String = "",
+    // Require biometric / device unlock before opening Hidden apps settings or
+    // unlocking a locked desktop layout.
+    val biometricLockHiddenApps: Boolean = false,
+    val biometricUnlockDesktop: Boolean = false
 )
 
 object BadgeLimits {

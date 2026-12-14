@@ -1391,6 +1391,9 @@ class LauncherViewModel(
     fun setFolderHideLabel(folderId: String, hide: Boolean) =
         persist { repository.setFolderHideLabel(folderId, hide) }
 
+    fun setFolderLocked(folderId: String, locked: Boolean) =
+        persist { repository.setFolderLocked(folderId, locked) }
+
     // As a custom icon does, this makes a smart folder the user's.
     fun setGroupHideLabel(id: String, hide: Boolean) = editGroup(id) { it.copy(hideLabel = hide, smart = false) }
 

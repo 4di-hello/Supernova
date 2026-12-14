@@ -632,6 +632,18 @@ object SettingsCatalogue {
                     }
                 ),
                 SettingItem.Toggle(
+                    R.string.biometric_unlock_desktop,
+                    get = { it.biometricUnlockDesktop },
+                    set = { viewModel.set(Pref.biometricUnlockDesktop, it) },
+                    subtitle = R.string.biometric_unlock_desktop_summary
+                ),
+                SettingItem.Toggle(
+                    R.string.biometric_lock_hidden_apps,
+                    get = { it.biometricLockHiddenApps },
+                    set = { viewModel.set(Pref.biometricLockHiddenApps, it) },
+                    subtitle = R.string.biometric_lock_hidden_apps_summary
+                ),
+                SettingItem.Toggle(
                     R.string.widget_overlap,
                     get = { it.widgetOverlap },
                     set = { viewModel.set(Pref.widgetOverlap, it) }

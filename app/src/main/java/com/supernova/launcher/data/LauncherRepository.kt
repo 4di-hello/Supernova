@@ -660,6 +660,16 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
+    suspend fun setFolderLocked(folderId: String, locked: Boolean) {
+        mutate { current ->
+            current.copy(
+                items = current.items.map {
+                    if (it.id == folderId && it.itemType == ItemType.FOLDER) it.copy(locked = locked) else it
+                }
+            )
+        }
+    }
+
     suspend fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) =
         setSwipeAction(itemId, if (down) SwipeDirection.DOWN else SwipeDirection.UP, component, label)
 

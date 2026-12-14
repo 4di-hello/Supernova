@@ -1387,4 +1387,16 @@
     <string name="icon_swipes_app_default">App default</string>
     <string name="icon_swipes_cleared">Removed</string>
     <string name="icon_swipes_tap_to_clear">Tap a row to remove it</string>
+    <!-- Biometric and device-credential gates -->
+    <string name="folder_lock_biometric">Lock with biometrics</string>
+    <string name="folder_lock_biometric_summary">Require fingerprint, face, or screen lock to open this folder</string>
+    <string name="biometric_folder_subtitle">Verify to open this folder</string>
+    <string name="biometric_hidden_apps_subtitle">Verify to view or edit hidden apps</string>
+    <string name="biometric_desktop_unlock_subtitle">Verify to unlock the home screen layout</string>
+    <string name="biometric_no_lock_screen">No device screen lock set — continuing unlocked</string>
+    <string name="biometric_unavailable">Biometric verification is unavailable on this device</string>
+    <string name="biometric_unlock_desktop">Require unlock for layout</string>
+    <string name="biometric_unlock_desktop_summary">Ask for biometrics or screen lock before unlocking a locked home screen</string>
+    <string name="biometric_lock_hidden_apps">Lock Hidden apps</string>
+    <string name="biometric_lock_hidden_apps_summary">Require biometrics or screen lock to open the Hidden apps list</string>
 </resources>

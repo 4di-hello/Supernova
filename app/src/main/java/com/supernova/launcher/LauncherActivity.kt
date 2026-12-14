@@ -4744,7 +4744,18 @@ class LauncherActivity :
     private fun onFolderTouched(folder: LauncherItem, down: Boolean) =
         folderPopup.onFolderTouched(if (down) viewModel.folderMembers(folder.id).size else 0, down)
 
+    private fun gateLockedFolder(folder: LauncherItem, onAllowed: () -> Unit): Boolean =
+        com.supernova.launcher.security.BiometricGate.intercept(
+            context = this,
+            title = shownFolderName(folder.label),
+            subtitle = getString(R.string.biometric_folder_subtitle),
+            scopeKey = "folder:${folder.id}",
+            required = folder.locked,
+            onAllowed = onAllowed
+        )
+
     private fun showFolderPopup(anchor: View, folder: LauncherItem) {
+        if (gateLockedFolder(folder) { showFolderPopup(anchor, folder) }) return
         var folderAdapter: FolderMemberAdapter? = null
         var popup: android.widget.PopupWindow? = null
         // Moving an app inside the card, before it is taken out past the
@@ -4908,6 +4919,7 @@ class LauncherActivity :
     // members move out to a free workspace cell (or are removed when no page
     // has room).
     private fun showFolderChecklist(folder: LauncherItem) {
+        if (gateLockedFolder(folder) { showFolderChecklist(folder) }) return
         val apps = viewModel.visibleApps()
         if (apps.isEmpty()) return
         fun keyOf(pkg: String?, cls: String?, serial: Long) = "$serial/$pkg/$cls"
@@ -5694,6 +5706,7 @@ class LauncherActivity :
     // A folder's own swipe: the app at [index] in the order the folder shows.
     // A position it no longer has opens the folder, as the tap above does.
     private fun launchFolderItem(folder: LauncherItem, index: Int, anchor: View?) {
+        if (gateLockedFolder(folder) { launchFolderItem(folder, index, anchor) }) return
         val member = viewModel.folderMembers(folder.id).getOrNull(index)
         if (member == null) {
             showFolderPopup(anchor ?: binding.root, folder)

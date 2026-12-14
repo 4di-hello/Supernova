@@ -1226,4 +1226,16 @@
     <string name="icon_swipes_app_default">App-Standard</string>
     <string name="icon_swipes_cleared">Entfernt</string>
     <string name="icon_swipes_tap_to_clear">Tippe auf eine Zeile, um sie zu entfernen</string>
+    <!-- Biometrie- und Gerätesperre -->
+    <string name="folder_lock_biometric">Mit Biometrie sperren</string>
+    <string name="folder_lock_biometric_summary">Fingerabdruck, Gesichtserkennung oder Displaysperre zum Öffnen verlangen</string>
+    <string name="biometric_folder_subtitle">Zum Öffnen dieses Ordners bestätigen</string>
+    <string name="biometric_hidden_apps_subtitle">Zum Anzeigen oder Bearbeiten ausgeblendeter Apps bestätigen</string>
+    <string name="biometric_desktop_unlock_subtitle">Zum Entsperren des Startbildschirm-Layouts bestätigen</string>
+    <string name="biometric_no_lock_screen">Keine Gerätesperre eingerichtet – ohne Sperre fortfahren</string>
+    <string name="biometric_unavailable">Biometrische Bestätigung ist auf diesem Gerät nicht verfügbar</string>
+    <string name="biometric_unlock_desktop">Layout-Entsperrung absichern</string>
+    <string name="biometric_unlock_desktop_summary">Biometrie oder Displaysperre vor dem Entsperren eines gesperrten Startbildschirms abfragen</string>
+    <string name="biometric_lock_hidden_apps">Ausgeblendete Apps sperren</string>
+    <string name="biometric_lock_hidden_apps_summary">Biometrie oder Displaysperre beim Öffnen der Liste ausgeblendeter Apps verlangen</string>
 </resources>
