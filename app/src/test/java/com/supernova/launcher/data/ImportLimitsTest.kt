@@ -54,6 +54,20 @@ class ImportLimitsTest {
     }
 
     @Test
+    fun aWidgetStacksIdAndWindowFromABackupAreKeptShort() {
+        val long = "s".repeat(1_000_000)
+        val widget = LauncherItem(
+            id = "w", itemType = ItemType.WIDGET, stackId = long, stackSchedule = long, label = "ok"
+        )
+
+        val kept = ImportLimits.bounded(LauncherModel(items = listOf(widget))).items.single()
+
+        assertEquals(ImportLimits.MAX_STACK_TEXT, kept.stackId?.length)
+        assertEquals(ImportLimits.MAX_STACK_TEXT, kept.stackSchedule?.length)
+        assertEquals("ok", kept.label)
+    }
+
+    @Test
     fun theTagsSearchedAreOnlyTheFirstOnesAndASeparatorEndsOne() {
         val tags = AppOverride(searchTags = "mail, post;work\n" + "y".repeat(5_000_000)).parsedSearchTags()
 

@@ -30,6 +30,15 @@ object BiometricGate {
         else -> Decision.PROMPT_REQUIRED
     }
 
+    // Android 9's prompt takes fingerprints and faces only, no PIN or pattern:
+    // on a phone with a screen lock but none enrolled it answers "nothing
+    // enrolled", and the folder (and the switch that unlocks it) could never
+    // be opened. That one answer, on that one version, is let through like a
+    // phone with no screen lock. Nobody can bring it about without first
+    // unlocking the phone and removing their fingerprints.
+    internal fun failsOpen(errorCode: Int, sdk: Int): Boolean =
+        sdk < Build.VERSION_CODES.Q && errorCode == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS
+
     fun isUnlockedRecently(scopeKey: String, nowMs: Long = System.currentTimeMillis()): Boolean {
         val stamp = unlockedAtMs[scopeKey] ?: return false
         val age = nowMs - stamp
@@ -104,6 +113,11 @@ object BiometricGate {
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        if (failsOpen(errorCode, Build.VERSION.SDK_INT)) {
+                            Toast.makeText(context, R.string.biometric_no_lock_screen, Toast.LENGTH_SHORT).show()
+                            onAllowed()
+                            return
+                        }
                         val userCancel = errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
                             errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
                         if (!userCancel && !errString.isNullOrBlank()) {

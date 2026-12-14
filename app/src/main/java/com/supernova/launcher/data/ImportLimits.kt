@@ -9,6 +9,7 @@ object ImportLimits {
     const val MAX_ITEMS = 10_000
     const val MAX_FEED_CARDS = 200
     const val MAX_LABEL = 500
+    const val MAX_STACK_TEXT = 64
 
     fun bounded(model: LauncherModel): LauncherModel {
         val maxPages = LauncherRepository.MAX_PAGES
@@ -16,7 +17,7 @@ object ImportLimits {
             .filter { it.container != ContainerType.WORKSPACE || it.page in 0 until maxPages }
             .take(MAX_ITEMS)
         val items = withoutMembersOfCut(kept, model.items)
-            .map { item -> if (item.label.length > MAX_LABEL) item.copy(label = item.label.take(MAX_LABEL)) else item }
+            .map(::bounded)
         val pageCount = model.pageCount.coerceIn(1, maxPages)
         val bounded = model.copy(
             items = items,
@@ -27,6 +28,23 @@ object ImportLimits {
             feedCards = model.feedCards.take(MAX_FEED_CARDS)
         )
         return if (bounded == model) model else bounded
+    }
+
+    // The texts of an item that every page draw or stack lookup walks: its
+    // label, and a widget stack's id and time window.
+    private fun bounded(item: LauncherItem): LauncherItem {
+        val tooLong = item.label.length > MAX_LABEL ||
+            (item.stackId?.length ?: 0) > MAX_STACK_TEXT ||
+            (item.stackSchedule?.length ?: 0) > MAX_STACK_TEXT
+        return if (!tooLong) {
+            item
+        } else {
+            item.copy(
+                label = item.label.take(MAX_LABEL),
+                stackId = item.stackId?.take(MAX_STACK_TEXT),
+                stackSchedule = item.stackSchedule?.take(MAX_STACK_TEXT)
+            )
+        }
     }
 
     // The two texts of an app's edit that are matched or drawn on every

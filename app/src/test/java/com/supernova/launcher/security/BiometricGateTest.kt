@@ -34,6 +34,19 @@ class BiometricGateTest {
     }
 
     @Test
+    fun `only Android 9 with nothing enrolled is let through`() {
+        val none = android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS
+        val canceled = android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED
+        val lockout = android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT
+
+        assertTrue(BiometricGate.failsOpen(none, android.os.Build.VERSION_CODES.P))
+        assertFalse(BiometricGate.failsOpen(none, android.os.Build.VERSION_CODES.Q))
+        assertFalse(BiometricGate.failsOpen(none, android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE))
+        assertFalse(BiometricGate.failsOpen(canceled, android.os.Build.VERSION_CODES.P))
+        assertFalse(BiometricGate.failsOpen(lockout, android.os.Build.VERSION_CODES.P))
+    }
+
+    @Test
     fun `grace window allows access up to UNLOCK_GRACE_MS and expires strictly after`() {
         val t0 = 1_000_000L
         BiometricGate.markUnlocked("folder:secret", t0)
