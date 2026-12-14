@@ -583,6 +583,7 @@
     <string name="group_folders_header">Ordner</string>
     <string name="group_empty">Leer</string>
     <string name="picker_tab_apps">Apps</string>
+    <string name="picker_open_app">App öffnen</string>
     <string name="swipe_down_haptic">Haptisches Feedback beim Wischen nach unten</string>
     <string name="swipe_down_haptic_summary">Vibriert kurz, wenn Wischen nach unten die Benachrichtigungen öffnet</string>
     <string name="picker_tab_shortcuts">Verknüpfungen</string>

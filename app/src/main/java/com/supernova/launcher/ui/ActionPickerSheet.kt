@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -22,7 +23,6 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
@@ -64,12 +64,22 @@ class ActionPickerSheet private constructor(
 
     // keys: what a search matches - the label, plus the app's name for a
     // shortcut screen.
+    // indent/bold: an app opened to its shortcuts, and the shortcuts under it.
+    // tag: what the list scrolls to when a row is opened.
     private class Row(
         val icon: Drawable?,
         val label: CharSequence,
         val keys: List<String> = listOf(label.toString()),
+        val indent: Boolean = false,
+        val bold: Boolean = false,
+        val tag: String? = null,
         val onClick: () -> Unit
     )
+
+    // The app whose shortcuts show under it in the Apps list, by the app's
+    // user/package/class key.
+    private var opened: String? = null
+    private var rebuildApps: (focus: String?) -> Unit = {}
 
     private val sheet = Sheets.open(context)
     private val adapter = RowAdapter(context.getColor(R.color.textPrimary))
@@ -93,7 +103,8 @@ class ActionPickerSheet private constructor(
         val search = LayoutInflater.from(context).inflate(R.layout.sheet_picker_search, root, false) as EditText
         root.addView(search)
         if (appsOnly) {
-            showSearchable(root, search, list) { appRows() }
+            val refilter = showSearchable(root, search, list) { appRows() }
+            rebuildApps = { focus -> refilter(false, focus) }
             return
         }
         // The search sits over the tabs and narrows whichever one is showing;
@@ -115,8 +126,13 @@ class ActionPickerSheet private constructor(
             val tab = tabs.selectedTabPosition.coerceAtLeast(0)
             built[tab] ?: rowsFor(tab).also { built[tab] = it }
         }
+        // Opening an app changes the Apps tab's rows only.
+        rebuildApps = { focus ->
+            built[APPS_TAB] = null
+            refilter(false, focus)
+        }
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) = refilter()
+            override fun onTabSelected(tab: TabLayout.Tab) = refilter(true, null)
 
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
@@ -127,13 +143,14 @@ class ActionPickerSheet private constructor(
     // with the drawer's matching, clearing brings every row back. The
     // keyboard waits for a tap on the field, and the window shrinks over it
     // with the list, as the Activities picker's does. Returns the re-filter,
-    // for when the rows themselves change (a tab switch).
+    // for when the rows themselves change (a tab switch, an app opened): it
+    // goes back to the top unless told not to, or to the row tagged `focus`.
     private fun showSearchable(
         root: LinearLayout,
         search: EditText,
         list: RecyclerView,
         rows: () -> List<Row>
-    ): () -> Unit {
+    ): (toTop: Boolean, focus: String?) -> Unit {
         val empty = TextView(context).apply {
             setTextColor(context.getColor(R.color.textSecondary))
             textSize = LABEL_SP
@@ -149,21 +166,26 @@ class ActionPickerSheet private constructor(
         }
         val listHeight = context.dp(LIST_HEIGHT_DP)
         root.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, listHeight))
-        val refilter = {
+        val refilter = { toTop: Boolean, focus: String? ->
             val query = search.text?.toString()?.trim().orEmpty()
             val all = rows()
             adapter.rows = if (query.isEmpty()) all else AppMatcher.filterAny(all, query) { it.keys }
-            list.scrollToPosition(0)
+            val at = if (focus == null) -1 else adapter.rows.indexOfFirst { it.tag == focus }
+            if (at >= 0) {
+                (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(at, 0)
+            } else if (toTop) {
+                list.scrollToPosition(0)
+            }
             empty.text = context.getString(R.string.widget_search_no_matches, query)
             empty.visibility = if (adapter.rows.isEmpty()) View.VISIBLE else View.GONE
         }
-        search.doAfterTextChanged { refilter() }
+        search.doAfterTextChanged { refilter(true, null) }
         // The keyboard's Search key just puts it away: the list is the answer.
         search.setOnEditorActionListener { view, _, _ ->
             view.hideKeyboardForWindow()
             true
         }
-        refilter()
+        refilter(true, null)
         sheet.setContentView(root)
         fitAboveKeyboard(root, frame, listHeight)
         sheet.show()
@@ -205,7 +227,9 @@ class ActionPickerSheet private constructor(
                 when {
                     folderItem -> picked(ActionPick.FolderItem(0, label))
                     action == GestureAction.JUMP_TO_PAGE ->
-                        pickPage { index, pageLabel -> picked(ActionPick.Page(index, pageLabel)) }
+                        PagePicker.show(context, viewModel.state.value.model.pageCount) { index, pageLabel ->
+                            picked(ActionPick.Page(index, pageLabel))
+                        }
                     else -> picked(ActionPick.Action(action, label))
                 }
             }
@@ -242,30 +266,50 @@ class ActionPickerSheet private constructor(
     }
 
     private fun appRows(): List<Row> = preferredShortcuts() +
-        com.supernova.launcher.data.LabelOrder.sorted(viewModel.appsForPicking()) { it.label }.map { app ->
-            Row(viewModel.appCatalog().iconFor(app), app.label) { pickAppOrShortcut(app) }
+        com.supernova.launcher.data.LabelOrder.sorted(viewModel.appsForPicking()) { it.label }.flatMap { app ->
+            val key = viewModel.hiddenKey(app)
+            val isOpen = key == opened
+            val head = Row(
+                viewModel.appCatalog().iconFor(app), app.label, bold = isOpen, tag = key
+            ) { pickAppOrShortcut(app) }
+            if (isOpen) listOf(head) + shortcutsUnder(app) else listOf(head)
         }
 
-    // The app itself, or one of its own shortcuts when it has any.
+    // An app with shortcuts opens under its name instead of leaving: the app
+    // itself, then each shortcut its long press offers (a voice mode, a
+    // compose screen), each of which a gesture can run. An app with none is
+    // picked at once; a tap on an open app closes it again.
     private fun pickAppOrShortcut(app: LaunchableApp) {
-        val shortcuts = viewModel.appCatalog().appShortcuts(app.packageName, app.userSerial)
-        if (shortcuts.isEmpty()) {
-            picked(ActionPick.App(app))
-            return
-        }
-        val names = shortcuts.map { (it.shortLabel ?: it.longLabel ?: it.id).toString() }
-        MaterialAlertDialogBuilder(context)
-            .setTitle(app.label)
-            .setItems((listOf(app.label) + names).toTypedArray()) { _, which ->
-                if (which == 0) {
-                    picked(ActionPick.App(app))
-                } else {
-                    val label = "${app.label}: ${names[which - 1]}"
-                    picked(ActionPick.Shortcut(app, shortcuts[which - 1].id, label))
-                }
+        val key = viewModel.hiddenKey(app)
+        when {
+            opened == key -> {
+                opened = null
+                rebuildApps(null)
             }
-            .setNegativeButton(R.string.cancel, null)
-            .showTracked()
+            viewModel.appCatalog().appShortcuts(app.packageName, app.userSerial).isEmpty() ->
+                picked(ActionPick.App(app))
+            else -> {
+                opened = key
+                rebuildApps(key)
+            }
+        }
+    }
+
+    private fun shortcutsUnder(app: LaunchableApp): List<Row> {
+        val catalog = viewModel.appCatalog()
+        val appIcon = catalog.iconFor(app)
+        val open = Row(
+            appIcon, context.getString(R.string.picker_open_app),
+            listOf(app.label), indent = true
+        ) { picked(ActionPick.App(app)) }
+        val shortcuts = catalog.appShortcuts(app.packageName, app.userSerial).map { info ->
+            val shortName = (info.shortLabel ?: info.longLabel ?: info.id).toString()
+            val label = "${app.label}: $shortName"
+            Row(catalog.shortcutIcon(info) ?: appIcon, shortName, listOf(label, shortName, app.label), indent = true) {
+                picked(ActionPick.Shortcut(app, info.id, label))
+            }
+        }
+        return listOf(open) + shortcuts
     }
 
     private fun shortcutRows(): List<Row> {
@@ -285,9 +329,6 @@ class ActionPickerSheet private constructor(
             }
         return preferredShortcuts() + legacyRows
     }
-
-    private fun pickPage(onPage: (Int, String) -> Unit) =
-        PagePicker.show(context, viewModel.state.value.model.pageCount, onPage)
 
     private class RowAdapter(private val textColor: Int) : RecyclerView.Adapter<RowAdapter.Holder>() {
 
@@ -344,6 +385,13 @@ class ActionPickerSheet private constructor(
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val row = rows[position]
             holder.label.text = row.label
+            holder.label.setTypeface(null, if (row.bold) Typeface.BOLD else Typeface.NORMAL)
+            val context = holder.root.context
+            val gutter = context.dp(ROW_GUTTER_DP)
+            holder.root.setPaddingRelative(
+                gutter + if (row.indent) context.dp(ROW_INDENT_DP) else 0,
+                holder.root.paddingTop, gutter, holder.root.paddingBottom
+            )
             holder.icon.setImageDrawable(row.icon)
             holder.root.setOnClickListener { row.onClick() }
         }
@@ -361,6 +409,8 @@ class ActionPickerSheet private constructor(
         private const val KEYBOARD_GAP_DP = 24
         private const val MIN_TYPING_LIST_DP = 120
         private const val TAB_COUNT = 3
+        private const val APPS_TAB = 1
+        private const val ROW_INDENT_DP = 32
 
         @Suppress("LongParameterList")
         fun show(

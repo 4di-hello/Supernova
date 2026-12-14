@@ -540,6 +540,7 @@
     <string name="group_folders_header">Cartelle</string>
     <string name="group_empty">Nessun contenuto</string>
     <string name="picker_tab_apps">App</string>
+    <string name="picker_open_app">Apri l\'app</string>
     <string name="swipe_down_haptic">Feedback aptico scorrendo verso il basso</string>
     <string name="swipe_down_haptic_summary">Una leggera vibrazione quando le notifiche si aprono scorrendo verso il basso</string>
     <string name="picker_tab_shortcuts">Scorciatoie</string>

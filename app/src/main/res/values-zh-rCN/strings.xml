@@ -510,6 +510,7 @@
     <string name="group_folders_header">文件夹</string>
     <string name="group_empty">空</string>
     <string name="picker_tab_apps">应用</string>
+    <string name="picker_open_app">打开应用</string>
     <string name="swipe_down_haptic">下滑时的触感反馈</string>
     <string name="swipe_down_haptic_summary">下滑打开通知栏时轻微振动一下</string>
     <string name="picker_tab_shortcuts">快捷方式</string>

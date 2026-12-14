@@ -540,6 +540,7 @@
     <string name="group_folders_header">Carpetas</string>
     <string name="group_empty">Sin contenido</string>
     <string name="picker_tab_apps">Apps</string>
+    <string name="picker_open_app">Abrir la app</string>
     <string name="swipe_down_haptic">Respuesta táctil al deslizar hacia abajo</string>
     <string name="swipe_down_haptic_summary">Una vibración breve cuando se abren las notificaciones al deslizar hacia abajo</string>
     <string name="picker_tab_shortcuts">Accesos directos</string>

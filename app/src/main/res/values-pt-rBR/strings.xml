@@ -540,6 +540,7 @@
     <string name="group_folders_header">Pastas</string>
     <string name="group_empty">Vazio</string>
     <string name="picker_tab_apps">Apps</string>
+    <string name="picker_open_app">Abrir o app</string>
     <string name="swipe_down_haptic">Retorno tátil ao deslizar para baixo</string>
     <string name="swipe_down_haptic_summary">Vibra de leve ao deslizar para baixo para abrir as notificações</string>
     <string name="picker_tab_shortcuts">Atalhos</string>

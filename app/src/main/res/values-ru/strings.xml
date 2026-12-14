@@ -555,6 +555,7 @@
     <string name="group_folders_header">Папки</string>
     <string name="group_empty">Пусто</string>
     <string name="picker_tab_apps">Приложения</string>
+    <string name="picker_open_app">Открыть приложение</string>
     <string name="swipe_down_haptic">Виброотклик при свайпе вниз</string>
     <string name="swipe_down_haptic_summary">Лёгкая вибрация, когда свайп вниз открывает уведомления</string>
     <string name="picker_tab_shortcuts">Ярлыки</string>

@@ -555,6 +555,7 @@
     <string name="group_folders_header">Foldery</string>
     <string name="group_empty">Puste</string>
     <string name="picker_tab_apps">Aplikacje</string>
+    <string name="picker_open_app">Otwórz aplikację</string>
     <string name="swipe_down_haptic">Wibracje zwrotne przy przesunięciu w dół</string>
     <string name="swipe_down_haptic_summary">Krótkie kliknięcie wibracji, gdy przesunięcie w dół otwiera powiadomienia</string>
     <string name="picker_tab_shortcuts">Skróty</string>

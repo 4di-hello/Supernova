@@ -540,6 +540,7 @@
     <string name="group_folders_header">Dossiers</string>
     <string name="group_empty">Vide</string>
     <string name="picker_tab_apps">Applis</string>
+    <string name="picker_open_app">Ouvrir l\'app</string>
     <string name="swipe_down_haptic">Retour haptique au balayage vers le bas</string>
     <string name="swipe_down_haptic_summary">Une vibration lorsque le balayage vers le bas ouvre les notifications</string>
     <string name="picker_tab_shortcuts">Raccourcis</string>
