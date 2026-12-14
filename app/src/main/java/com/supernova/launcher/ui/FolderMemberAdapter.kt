@@ -181,7 +181,7 @@ class FolderMemberAdapter(
             if (!bound.any || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
             return SwipeIndicatorDrawable(
                 binding.root.resources.displayMetrics.density,
-                SwipeIndicatorDrawable.color(labelPrefs, binding.label.currentTextColor),
+                SwipeIndicatorDrawable.color(labelPrefs, binding.label.currentTextColor, binding.root.context),
                 bound
             ).also { it.fit(binding.icon.drawable) }
         }

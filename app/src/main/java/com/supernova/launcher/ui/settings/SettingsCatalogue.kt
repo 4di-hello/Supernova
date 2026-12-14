@@ -1744,9 +1744,8 @@ object SettingsCatalogue {
                     get = { it.iconSwipeIndicator },
                     set = { viewModel.set(Pref.iconSwipeIndicator, it) }
                 ),
-                rows.color(R.string.icon_swipe_indicator_color, { it.iconSwipeIndicatorColor }) {
-                    viewModel.set(Pref.iconSwipeIndicatorColor, it)
-                }.hiddenWhen { needsOn(R.string.icon_swipe_indicator, !it.iconSwipeIndicator) }.nested(),
+                SwipeMarkColorRow.of(context, viewModel, actions)
+                    .hiddenWhen { needsOn(R.string.icon_swipe_indicator, !it.iconSwipeIndicator) }.nested(),
                 SettingItem.Toggle(
                     R.string.themed_icons,
                     get = { it.themedIcons },

@@ -301,6 +301,10 @@
     <string name="folder_glass_blur_note">Zeichnet Hintergrundbild und Symbole hinter dem Fenster weich</string>
     <string name="icon_swipe_indicator">Icons mit Wischaktionen markieren</string>
     <string name="icon_swipe_indicator_color">Farbe der Markierung</string>
+    <string name="mark_color_labels">Wie die Beschriftung</string>
+    <string name="mark_color_auto">Automatisch (schwarz oder weiß)</string>
+    <string name="mark_color_custom">Eigene Farbe …</string>
+    <string name="popup_shortcuts_need_home">Verknüpfungen: Supernova als Home-App festlegen</string>
     <string name="badge_style">Badge-Stil</string>
     <string name="badge_style_dots">Punkte</string>
     <string name="badge_style_numeric">Punkte mit Zahl</string>

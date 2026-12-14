@@ -4085,6 +4085,13 @@ class LauncherActivity :
                         ) { launchShortcut(pkg, shortcut.id, item.userSerial) }
                     }
                 }
+                // Android hands an app's shortcuts to the default home app
+                // only; under another one this menu can't list them.
+                if (item.itemType == ItemType.APP && HomeRole.isNeeded(this)) {
+                    menu.addRow(getString(R.string.popup_shortcuts_need_home), R.drawable.ic_action_home) {
+                        HomeRole.requestIntent(this)?.let(requestHomeRoleLauncher::launch)
+                    }
+                }
             }
         }
 
@@ -5506,7 +5513,7 @@ class LauncherActivity :
             com.supernova.launcher.ui.SwipeIndicatorDrawable(
                 resources.displayMetrics.density,
                 com.supernova.launcher.ui.SwipeIndicatorDrawable.color(
-                    prefs, LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
+                    prefs, LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper)), this
                 ),
                 boundSwipes
             ).also { it.fit(iconBinding.icon.drawable) }

@@ -337,6 +337,10 @@
     <string name="folder_glass_blur_note">Blurs the wallpaper and icons behind the window</string>
     <string name="icon_swipe_indicator">Mark icons with swipe actions</string>
     <string name="icon_swipe_indicator_color">Mark color</string>
+    <string name="mark_color_labels">Like the labels</string>
+    <string name="mark_color_auto">Automatic (black or white)</string>
+    <string name="mark_color_custom">Custom color…</string>
+    <string name="popup_shortcuts_need_home">Shortcuts: make Supernova the home app</string>
     <string name="badge_style">Badge style</string>
     <!-- A badge is the mark on an icon whose app has notifications. Dots has no number,
          Numeric dots has one, Dynamic badges shows the notification's icon. -->

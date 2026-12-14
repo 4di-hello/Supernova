@@ -5,22 +5,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// The swipe marks sit on the art's visible edge, not the view's.
+// The swipe marks sit just outside the art's visible edge, not on the view's.
 class IndicatorGeometryTest {
 
-    private fun bars(
-        directions: BoundDirections,
-        visible: Float = 1f,
-        round: Boolean = false
-    ) = IndicatorGeometry.bars(50f, 50f, 100f, directions, thickness = 2f, inset = 1f, visible, round)
+    private fun bars(directions: BoundDirections, visible: Float = 1f) =
+        IndicatorGeometry.bars(50f, 50f, 100f, directions, thickness = 2f, gap = 1.5f, visible)
 
-    @Test fun `a full-size icon keeps the marks at its view's edge`() {
-        val bar = bars(BoundDirections(up = true)).single()
-        assertEquals(1f, bar.top - 0f, 0.001f)
-        assertEquals(3f, bar.bottom - 0f, 0.001f)
-        // A third of the side, centred.
-        assertEquals(100f / 3f, bar.right - bar.left, 0.001f)
-        assertEquals(50f, (bar.left + bar.right) / 2f, 0.001f)
+    @Test fun `a full-size icon gets its marks clear of its edge`() {
+        val up = bars(BoundDirections(up = true)).single()
+        // Above the art's top (0), a gap off, 2 thick.
+        assertEquals(-1.5f, up.bottom, 0.001f)
+        assertEquals(-3.5f, up.top, 0.001f)
+        // Centred, and longer than a third of the art.
+        assertEquals(50f, (up.left + up.right) / 2f, 0.001f)
+        assertTrue(up.right - up.left > 100f / 3f)
     }
 
     @Test fun `art smaller than its view pulls every mark in to its edge`() {
@@ -30,21 +28,11 @@ class IndicatorGeometryTest {
         val down = all[1]
         val left = all[2]
         val right = all[3]
-        // 80 of 100 across, centred: it spans 10..90, and the marks sit just inside.
-        assertEquals(11f, up.top, 0.001f)
-        assertEquals(89f, down.bottom, 0.001f)
-        assertEquals(11f, left.left, 0.001f)
-        assertEquals(89f, right.right, 0.001f)
-    }
-
-    @Test fun `round art sits the marks further in than a square one`() {
-        val square = bars(BoundDirections(up = true), visible = 0.8f).single()
-        val round = bars(BoundDirections(up = true), visible = 0.8f, round = true).single()
-        assertTrue(round.top > square.top)
-        // The bar's ends stay inside the circle: span 80/3, radius 40.
-        val half = 80f / 3f / 2f
-        val circleTop = 50f - kotlin.math.sqrt(40f * 40f - half * half)
-        assertTrue(round.top >= circleTop)
+        // 80 of 100 across, centred: the art spans 10..90, and the marks lie outside it.
+        assertEquals(8.5f, up.bottom, 0.001f)
+        assertEquals(91.5f, down.top, 0.001f)
+        assertEquals(8.5f, left.right, 0.001f)
+        assertEquals(91.5f, right.left, 0.001f)
     }
 
     @Test fun `only the bound directions draw`() {

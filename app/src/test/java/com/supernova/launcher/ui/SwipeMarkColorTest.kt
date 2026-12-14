@@ -14,4 +14,18 @@ class SwipeMarkColorTest {
         // The folder window's members may carry no prefs at all.
         assertEquals(label, SwipeIndicatorDrawable.color(null, label))
     }
+
+    @Test
+    fun autoIsBlackOnALightWallpaperAndWhiteOnADarkOne() {
+        val auto = SwipeIndicatorDrawable.AUTO
+        assertEquals(0xFF000000.toInt(), SwipeIndicatorDrawable.resolve(auto, label) { true })
+        assertEquals(0xFFFFFFFF.toInt(), SwipeIndicatorDrawable.resolve(auto, label) { false })
+    }
+
+    // The wallpaper is only asked about when the color is automatic.
+    @Test
+    fun otherChoicesNeverReadTheWallpaper() {
+        val fail = { error("no wallpaper read") }
+        assertEquals(label, SwipeIndicatorDrawable.resolve("", label, fail))
+    }
 }
