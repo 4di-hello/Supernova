@@ -27,6 +27,7 @@ import com.google.android.material.tabs.TabLayout
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.gesture.GestureAction
+import com.supernova.launcher.runLogged
 import com.supernova.launcher.search.AppMatcher
 import com.supernova.launcher.ui.settings.EnumLabels
 
@@ -289,14 +290,18 @@ class ActionPickerSheet private constructor(
         }
     }
 
-    private fun under(app: LaunchableApp, key: String): List<PickerRow> = appRowBuilder.under(
-        app, activitiesOpen = activitiesOpened == key,
-        toggleActivities = {
-            activitiesOpened = if (activitiesOpened == key) null else key
-            rebuildApps(key)
-        },
-        pick = ::picked
-    )
+    // What an app offers must never take the picker down with it: where it
+    // can't be read, the app shows without it.
+    private fun under(app: LaunchableApp, key: String): List<PickerRow> = runLogged("list what an app offers") {
+        appRowBuilder.under(
+            app, activitiesOpen = activitiesOpened == key,
+            toggleActivities = {
+                activitiesOpened = if (activitiesOpened == key) null else key
+                rebuildApps(key)
+            },
+            pick = ::picked
+        )
+    }.getOrDefault(emptyList())
 
     private fun shortcutRows(): List<PickerRow> {
         val pm = context.packageManager

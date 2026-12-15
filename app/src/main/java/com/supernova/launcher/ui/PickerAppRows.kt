@@ -92,6 +92,7 @@ internal class PickerAppRows(private val context: Context, private val viewModel
         pick: (ActionPick) -> Unit
     ): List<PickerRow> {
         val activities = ActivityCatalog.of(context.packageManager, app.packageName)?.activities.orEmpty()
+            .take(MAX_ACTIVITIES)
         val title = context.getString(R.string.picker_group_activities, activities.size)
         val head = PickerRow(
             null, title, listOf(title, app.label), look = RowLook.UNDER, opens = Opening(null, isOpen), onClick = toggle
@@ -107,6 +108,9 @@ internal class PickerAppRows(private val context: Context, private val viewModel
     }
 
     companion object {
+        // Some apps declare hundreds; a list that long is no choice.
+        private const val MAX_ACTIVITIES = 150
+
         fun groupOf(declaredInManifest: Boolean, dynamic: Boolean): Group = when {
             declaredInManifest -> Group.FIXED
             dynamic -> Group.RECENT
