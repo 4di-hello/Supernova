@@ -3618,11 +3618,28 @@ class LauncherActivity :
         }
     }
 
+    // Hands the app to the system's uninstall dialog, which asks for the
+    // confirmation; a system app only explains why it cannot go.
+    private fun addUninstallRow(menu: SupernovaPopupMenu, app: LaunchableApp) {
+        val catalog = viewModel.appCatalog()
+        val system = SystemApps.isSystem(this, app.packageName, catalog.userForSerial(app.userSerial)) == true
+        menu.addRow(
+            getString(R.string.uninstall), R.drawable.ic_menu_uninstall, MenuPlace.REMOVE, dimmed = system
+        ) {
+            if (system) {
+                Toast.makeText(this, R.string.uninstall_system_app, Toast.LENGTH_SHORT).show()
+            } else {
+                startActivity(catalog.uninstallIntent(app.packageName, app.userSerial))
+            }
+        }
+    }
+
     // The configurable extra rows (popupItemsHome/popupItemsDrawer). HIDE is
     // added by the drawer menu itself so it keeps its historical position.
     private fun addExtraRows(menu: SupernovaPopupMenu, extras: Set<PopupExtraRow>, app: LaunchableApp) {
         // Opens the app's page in the store that installed it, or a
         // market:// page any store can take, so the row names no store.
+        if (PopupExtraRow.UNINSTALL in extras) addUninstallRow(menu, app)
         if (PopupExtraRow.PLAY_STORE in extras) {
             menu.addRow(getString(R.string.popup_row_store), R.drawable.ic_menu_store) {
                 openPlayStore(app.packageName)
@@ -3767,19 +3784,7 @@ class LauncherActivity :
         menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info, MenuPlace.APP_INFO) {
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
         }
-        if (PopupExtraRow.UNINSTALL in extras) {
-            val catalog = viewModel.appCatalog()
-            val system = SystemApps.isSystem(this, app.packageName, catalog.userForSerial(app.userSerial)) == true
-            menu.addRow(
-                getString(R.string.uninstall), R.drawable.ic_menu_uninstall, MenuPlace.REMOVE, dimmed = system
-            ) {
-                if (system) {
-                    Toast.makeText(this, R.string.uninstall_system_app, Toast.LENGTH_SHORT).show()
-                } else {
-                    startActivity(catalog.uninstallIntent(app.packageName, app.userSerial))
-                }
-            }
-        }
+        if (PopupExtraRow.UNINSTALL in extras) addUninstallRow(menu, app)
         menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
             source?.dismiss()
             openDrawerAppEdit(app)
@@ -3806,7 +3811,7 @@ class LauncherActivity :
                     .show()
             }
         }
-        addExtraRows(menu, extras, app)
+        addExtraRows(menu, extras - PopupExtraRow.UNINSTALL, app)
 
         // A tapped shortcut opens, as from a home icon's menu (#452: it used
         // to be put on the home screen); held, it drags out onto the home
