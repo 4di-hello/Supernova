@@ -5440,8 +5440,6 @@ class LauncherActivity :
     private fun redrawItemIcon(binding: ItemIconBinding, item: LauncherItem) {
         if (binding.root.getTag(R.id.tag_item_id) != item.id) return
         binding.icon.setImageDrawable(itemIcon(item) {})
-        // The swipe marks follow the art that is in now.
-        (binding.icon.foreground as? com.supernova.launcher.ui.SwipeIndicatorDrawable)?.fit(binding.icon.drawable)
     }
 
     override fun viewForItem(item: LauncherItem): View {
@@ -5516,7 +5514,7 @@ class LauncherActivity :
                     prefs, LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper)), this
                 ),
                 boundSwipes
-            ).also { it.fit(iconBinding.icon.drawable) }
+            )
         } else {
             null
         }

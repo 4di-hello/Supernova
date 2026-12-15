@@ -19,6 +19,7 @@ import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.LabelOrder
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherModel
+import com.supernova.launcher.gesture.GestureTargets
 import com.supernova.launcher.gesture.IconSwipe
 import com.supernova.launcher.gesture.SwipeDirection
 import com.supernova.launcher.ui.LauncherViewModel
@@ -34,7 +35,10 @@ object GestureOverviewSheet {
         val subtitle: String,
         val direction: SwipeDirection,
         val itemId: String? = null,
-        val appKey: String? = null
+        val appKey: String? = null,
+        // What it runs, as stored, and for which profile.
+        val target: String? = null,
+        val userSerial: Long = 0L
     )
 
     // The words around an entry, which the caller resolves from resources so
@@ -69,10 +73,12 @@ object GestureOverviewSheet {
                 val name = item.label.ifBlank { item.packageName ?: item.id }
                 val actionLabel = bound.label?.ifBlank { null } ?: words.unnamed
                 out += Entry(
-                    title = "$name · ${arrow(direction)} $actionLabel",
+                    title = "$name · ${ARROWS[direction]} $actionLabel",
                     subtitle = containerTag,
                     direction = direction,
-                    itemId = item.id
+                    itemId = item.id,
+                    target = bound.action,
+                    userSerial = item.userSerial
                 )
             }
         }
@@ -90,10 +96,12 @@ object GestureOverviewSheet {
                 val appLabel = override.customLabel ?: appsByKey[key]?.label ?: key
                 val actionLabel = bound.label?.ifBlank { null } ?: words.unnamed
                 out += Entry(
-                    title = "$appLabel · ${arrow(direction)} $actionLabel",
+                    title = "$appLabel · ${ARROWS[direction]} $actionLabel",
                     subtitle = words.appDefault,
                     direction = direction,
-                    appKey = key
+                    appKey = key,
+                    target = bound.action,
+                    userSerial = key.substringBefore('/').toLongOrNull() ?: 0L
                 )
             }
         }
@@ -109,12 +117,9 @@ object GestureOverviewSheet {
         return itemCount + appCount
     }
 
-    private fun arrow(direction: SwipeDirection): String = when (direction) {
-        SwipeDirection.UP -> "↑"
-        SwipeDirection.DOWN -> "↓"
-        SwipeDirection.LEFT -> "←"
-        SwipeDirection.RIGHT -> "→"
-    }
+    private val ARROWS = mapOf(
+        SwipeDirection.UP to "↑", SwipeDirection.DOWN to "↓", SwipeDirection.LEFT to "←", SwipeDirection.RIGHT to "→"
+    )
 
     fun show(context: Context, viewModel: LauncherViewModel) {
         val sheet = Sheets.open(context)
@@ -146,7 +151,7 @@ object GestureOverviewSheet {
             hint.visibility = if (hasAny) View.VISIBLE else View.GONE
             clearAllBtn.visibility = if (hasAny) View.VISIBLE else View.GONE
         }
-        adapter = RowAdapter(context) { entry ->
+        adapter = rowAdapter(context, viewModel, currentEntries) { entry ->
             clearEntry(viewModel, entry)
             currentEntries.remove(entry)
             adapter.submit(currentEntries)
@@ -173,6 +178,34 @@ object GestureOverviewSheet {
         syncVisibility()
         sheet.setContentView(root)
         sheet.show()
+    }
+
+    // The list's rows: each knows whether its target is gone, and can try it.
+    private fun rowAdapter(
+        context: Context,
+        viewModel: LauncherViewModel,
+        entries: List<Entry>,
+        onClear: (Entry) -> Unit
+    ): RowAdapter {
+        val checks = GestureTargetChecks(context, viewModel)
+        // What each entry points at, and whether it still is there, worked
+        // out once as the sheet opens.
+        val targets = entries.associateWith { entry ->
+            entry.target?.let { GestureTargets.parse(it, entry.userSerial) }
+        }
+        val health = targets.mapValues { (_, target) ->
+            target?.let { GestureTargets.health(it, checks) } ?: GestureTargets.Health.OK
+        }
+        return RowAdapter(
+            context,
+            broken = { health[it] == GestureTargets.Health.BROKEN },
+            canTry = { entry -> targets[entry]?.let(checks::canTry) == true },
+            onTry = { entry ->
+                val started = targets[entry]?.let(checks::tryOut) == true
+                if (!started) Toast.makeText(context, R.string.gesture_try_failed, Toast.LENGTH_SHORT).show()
+            },
+            onClick = onClear
+        )
     }
 
     private fun clearEntry(viewModel: LauncherViewModel, entry: Entry) {
@@ -212,6 +245,9 @@ object GestureOverviewSheet {
 
     private class RowAdapter(
         private val context: Context,
+        private val broken: (Entry) -> Boolean,
+        private val canTry: (Entry) -> Boolean,
+        private val onTry: (Entry) -> Unit,
         private val onClick: (Entry) -> Unit
     ) : RecyclerView.Adapter<RowAdapter.Holder>() {
 
@@ -223,7 +259,7 @@ object GestureOverviewSheet {
             notifyDataSetChanged()
         }
 
-        class Holder(val root: LinearLayout, val title: TextView, val subtitle: TextView) :
+        class Holder(val root: LinearLayout, val title: TextView, val subtitle: TextView, val tryOut: Button) :
             RecyclerView.ViewHolder(root)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -235,8 +271,17 @@ object GestureOverviewSheet {
                 textSize = SUBTITLE_SP
                 setTextColor(context.getColor(R.color.textSecondary))
             }
-            val root = LinearLayout(context).apply {
+            val texts = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(title)
+                addView(subtitle)
+            }
+            val tryOut = Button(context, null, 0, R.style.Widget_Supernova_Button_Text).apply {
+                setText(R.string.gesture_try)
+            }
+            val root = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
                 minimumHeight = context.dp(ROW_MIN_HEIGHT_DP)
                 gravity = Gravity.CENTER_VERTICAL
                 val gutter = context.dp(GUTTER_DP)
@@ -245,14 +290,14 @@ object GestureOverviewSheet {
                 context.withStyledAttributes(attrs = intArrayOf(android.R.attr.selectableItemBackground)) {
                     background = getDrawable(0)
                 }
-                addView(title)
-                addView(subtitle)
+                addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(tryOut)
             }
             root.layoutParams = RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            return Holder(root, title, subtitle)
+            return Holder(root, title, subtitle, tryOut)
         }
 
         override fun getItemCount(): Int = items.size
@@ -260,7 +305,12 @@ object GestureOverviewSheet {
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val entry = items[position]
             holder.title.text = entry.title
-            holder.subtitle.text = entry.subtitle
+            val gone = broken(entry)
+            val missing = context.getString(R.string.gesture_target_missing)
+            holder.subtitle.text = if (gone) "$missing · ${entry.subtitle}" else entry.subtitle
+            holder.subtitle.setTextColor(context.getColor(if (gone) R.color.accentRed else R.color.textSecondary))
+            holder.tryOut.visibility = if (canTry(entry)) View.VISIBLE else View.GONE
+            holder.tryOut.setOnClickListener { onTry(entry) }
             holder.root.setOnClickListener { onClick(entry) }
         }
     }

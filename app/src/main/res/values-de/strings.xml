@@ -588,6 +588,10 @@
     <string name="group_empty">Leer</string>
     <string name="picker_tab_apps">Apps</string>
     <string name="picker_open_app">App öffnen</string>
+    <string name="picker_group_shortcuts">Verknüpfungen</string>
+    <string name="picker_group_recent">Zuletzt benutzt</string>
+    <string name="picker_group_pinned">Hier angeheftet</string>
+    <string name="picker_group_activities">Aktivitäten (%1$d)</string>
     <string name="swipe_down_haptic">Haptisches Feedback beim Wischen nach unten</string>
     <string name="swipe_down_haptic_summary">Vibriert kurz, wenn Wischen nach unten die Benachrichtigungen öffnet</string>
     <string name="picker_tab_shortcuts">Verknüpfungen</string>
@@ -1232,6 +1236,9 @@
     <string name="icon_swipes_clear_all_confirm">Alle Wischaktionen von Icons, Ordnern und App-Standards entfernen?</string>
     <string name="icon_swipes_app_default">App-Standard</string>
     <string name="icon_swipes_cleared">Entfernt</string>
+    <string name="gesture_try">Testen</string>
+    <string name="gesture_try_failed">Ließ sich nicht starten</string>
+    <string name="gesture_target_missing">Ziel fehlt</string>
     <string name="icon_swipes_tap_to_clear">Tippe auf eine Zeile, um sie zu entfernen</string>
     <!-- Biometrie- und Gerätesperre -->
     <string name="folder_lock_biometric">Mit Biometrie sperren</string>

@@ -9,7 +9,6 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
-import com.supernova.launcher.data.IconNormalizer
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.gesture.BoundDirections
 
@@ -19,9 +18,8 @@ import com.supernova.launcher.gesture.BoundDirections
 // bottom, left, right), in the padding the icon's tile keeps. Defaulting to
 // bottom preserves the single-bar preview look.
 //
-// The bars are placed from the icon's visible edge, not its view's: the art
-// rarely fills the view (a shape's footprint, an icon pack's plate). fit()
-// measures the art once it is known.
+// The bars lie off the icon view's edge, which the art never passes, so they
+// stay clear of it whatever its shape or plate.
 class SwipeIndicatorDrawable(
     density: Float,
     color: Int,
@@ -42,17 +40,7 @@ class SwipeIndicatorDrawable(
     private val thickness = THICKNESS_DP * density
     private val gap = GAP_DP * density
     private val rect = RectF()
-    private var visible = 1f
     private var bars: List<IndicatorGeometry.Bar> = emptyList()
-
-    // Sets the marks on `icon`'s visible edge; no icon (not rendered yet)
-    // leaves them on the view's.
-    fun fit(icon: Drawable?) {
-        val footprint = icon?.let { IconNormalizer.footprint(it, MEASURE_PX, SOLID_ALPHA) }
-        visible = footprint?.box?.coerceIn(MIN_VISIBLE, 1f) ?: 1f
-        layout(bounds)
-        invalidateSelf()
-    }
 
     override fun onBoundsChange(bounds: Rect) {
         layout(bounds)
@@ -64,7 +52,7 @@ class SwipeIndicatorDrawable(
         } else {
             IndicatorGeometry.bars(
                 b.exactCenterX(), b.exactCenterY(), minOf(b.width(), b.height()).toFloat(),
-                directions, thickness, gap, visible
+                directions, thickness, gap
             )
         }
     }
@@ -113,21 +101,15 @@ class SwipeIndicatorDrawable(
         private const val THICKNESS_DP = 2f
         // Clear of the art, inside the 4dp the icon's tile keeps round it.
         private const val GAP_DP = 1.5f
-        // Measuring draws the icon this small; a soft shadow under 50% opaque
-        // is not the icon's edge.
-        private const val MEASURE_PX = 48
-        private const val SOLID_ALPHA = 128
-        private const val MIN_VISIBLE = 0.3f
     }
 }
 
-// Where the bars go, as plain numbers so a test can check them. The art spans
-// `visible` of a `side` square centred on (cx, cy); each bar lies `gap` clear
-// of its edge, outside it.
+// Where the bars go, as plain numbers so a test can check them: each lies
+// `gap` clear of the edge of a `side` square centred on (cx, cy), outside it.
 internal object IndicatorGeometry {
     class Bar(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
-    // A nuance longer than a third of the art.
+    // A nuance longer than a third of the side.
     private const val BAR_FRACTION = 2.5f
 
     @Suppress("LongParameterList")
@@ -137,12 +119,10 @@ internal object IndicatorGeometry {
         side: Float,
         directions: BoundDirections,
         thickness: Float,
-        gap: Float,
-        visible: Float
+        gap: Float
     ): List<Bar> {
-        val art = side * visible
-        val half = art / 2f
-        val span = art / BAR_FRACTION
+        val half = side / 2f
+        val span = side / BAR_FRACTION
         return buildList {
             if (directions.up) {
                 val bottom = cy - half - gap

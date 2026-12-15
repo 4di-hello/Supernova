@@ -641,6 +641,10 @@
     <string name="group_empty">Empty</string>
     <string name="picker_tab_apps">Apps</string>
     <string name="picker_open_app">Open the app</string>
+    <string name="picker_group_shortcuts">Shortcuts</string>
+    <string name="picker_group_recent">Recent</string>
+    <string name="picker_group_pinned">Pinned here</string>
+    <string name="picker_group_activities">Activities (%1$d)</string>
     <string name="swipe_down_haptic">Haptic feedback on swipe down</string>
     <string name="swipe_down_haptic_summary">A tick as swiping down opens the notifications</string>
     <string name="picker_tab_shortcuts">Shortcuts</string>
@@ -1393,6 +1397,9 @@
     <string name="icon_swipes_clear_all_confirm">Remove all icon, folder and app-default swipe actions?</string>
     <string name="icon_swipes_app_default">App default</string>
     <string name="icon_swipes_cleared">Removed</string>
+    <string name="gesture_try">Try</string>
+    <string name="gesture_try_failed">Couldn\'t start it</string>
+    <string name="gesture_target_missing">Target missing</string>
     <string name="icon_swipes_tap_to_clear">Tap a row to remove it</string>
     <!-- Biometric and device-credential gates -->
     <string name="folder_lock_biometric">Lock with biometrics</string>
