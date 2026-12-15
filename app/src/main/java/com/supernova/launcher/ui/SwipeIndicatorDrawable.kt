@@ -39,6 +39,7 @@ class SwipeIndicatorDrawable(
 
     private val thickness = THICKNESS_DP * density
     private val gap = GAP_DP * density
+    private val shadowOffset = SHADOW_OFFSET_DP * density
     private val rect = RectF()
     private var bars: List<IndicatorGeometry.Bar> = emptyList()
 
@@ -62,7 +63,7 @@ class SwipeIndicatorDrawable(
             rect.set(bar.left, bar.top, bar.right, bar.bottom)
             val radius = thickness / 2f
             canvas.drawRoundRect(
-                rect.left, rect.top + gap, rect.right, rect.bottom + gap, radius, radius, shadow
+                rect.left, rect.top + shadowOffset, rect.right, rect.bottom + shadowOffset, radius, radius, shadow
             )
             canvas.drawRoundRect(rect, radius, radius, paint)
         }
@@ -98,9 +99,10 @@ class SwipeIndicatorDrawable(
         }
 
         private const val SHADOW_ALPHA = 90
-        private const val THICKNESS_DP = 2f
-        // Clear of the art, inside the 4dp the icon's tile keeps round it.
-        private const val GAP_DP = 1.5f
+        private const val THICKNESS_DP = 1.5f
+        // Clear of the art, with the bar still inside the 4dp the icon's tile keeps round it.
+        private const val GAP_DP = 2.25f
+        private const val SHADOW_OFFSET_DP = 1f
     }
 }
 
