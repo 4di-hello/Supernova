@@ -1387,7 +1387,6 @@
     <string name="set_swipe_left_action">Set swipe left action</string>
     <string name="set_swipe_right_action">Set swipe right action</string>
     <string name="swipe_inherited">%1$s (app default)</string>
-    <string name="icon_swipes_overview">Icon &amp; folder swipes</string>
     <plurals name="icon_swipes_overview_count">
         <item quantity="one">%d swipe set</item>
         <item quantity="other">%d swipes set</item>
@@ -1400,7 +1399,6 @@
     <string name="gesture_try">Try</string>
     <string name="gesture_try_failed">Couldn\'t start it</string>
     <string name="gesture_target_missing">Target missing</string>
-    <string name="icon_swipes_tap_to_clear">Tap a row to remove it</string>
     <!-- Biometric and device-credential gates -->
     <string name="folder_lock_biometric">Lock with biometrics</string>
     <string name="folder_lock_biometric_summary">Require fingerprint, face, or screen lock to open this folder</string>
@@ -1423,4 +1421,13 @@
     <string name="smartspace_show_calendar_summary">Show your next upcoming local calendar event when calendar access is granted</string>
     <string name="smartspace_show_media">Now playing</string>
     <string name="smartspace_show_media_summary">Show active media playback when notification access is enabled</string>
+    <string name="action_run_tasker_task">Run Tasker task</string>
+    <string name="picker_group_tasker_tasks">Tasks</string>
+    <string name="picker_tasker_allow">Allow access to Tasker tasks</string>
+    <string name="picker_tasker_external">Turn on “Allow External Access” in Tasker (Preferences › Misc)</string>
+    <string name="picker_tasker_none">No tasks in Tasker yet</string>
+    <string name="tasker_missing">Tasker is not installed</string>
+    <string name="gesture_overview_title">Gesture overview</string>
+    <string name="gesture_overview_home">Home screen gesture</string>
+    <string name="gesture_overview_hint">Tap a home screen gesture to change it, or an icon swipe to remove it</string>
 </resources>

@@ -599,7 +599,13 @@ class SettingsActivity : AppCompatActivity() {
             editHomeButton = {
                 showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, ::saveHomeButton)
             },
-            openGestureOverview = { GestureOverviewSheet.show(this, viewModel) },
+            openGestureOverview = {
+                GestureOverviewSheet.show(this, viewModel) { gesture ->
+                    showActionPicker(getString(EnumLabels.of(gesture)), GestureDefaults.pickerActions) {
+                        viewModel.setGestureBinding(gesture, it)
+                    }
+                }
+            },
             pickLockMethod = ::showLockMethodPicker,
             editHiddenApps = ::showHiddenAppsPicker,
             openFocusProfiles = {
@@ -1589,6 +1595,8 @@ class SettingsActivity : AppCompatActivity() {
                 )
                 is com.supernova.launcher.ui.ActionPick.Activity ->
                     GestureBinding(GestureAction.LAUNCH_INTENT, payload = pick.intentUri, label = pick.label)
+                is com.supernova.launcher.ui.ActionPick.TaskerTask ->
+                    GestureBinding(GestureAction.RUN_TASKER_TASK, payload = pick.name, label = pick.label)
                 // Only a folder's own swipe rows offer this: there is no
                 // folder for a gesture to open an item of.
                 is com.supernova.launcher.ui.ActionPick.FolderItem -> return@show

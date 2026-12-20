@@ -26,14 +26,18 @@ import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.Sheets
 import com.supernova.launcher.ui.dp
 
-// Bottom sheet listing every configured 4-way icon, folder, dock, and app-wide
-// default swipe so power users can inspect and clear bindings in one place.
+// Bottom sheet listing every home-screen gesture that does something, then
+// every configured 4-way icon, folder, dock, and app-wide default swipe, so
+// power users can inspect, try, and change or clear bindings in one place.
 object GestureOverviewSheet {
 
     data class Entry(
         val title: String,
         val subtitle: String,
-        val direction: SwipeDirection,
+        // An icon swipe's direction; null for a home-screen gesture.
+        val direction: SwipeDirection? = null,
+        // A home-screen gesture, which a tap edits instead of clearing.
+        val gesture: com.supernova.launcher.gesture.Gesture? = null,
         val itemId: String? = null,
         val appKey: String? = null,
         // What it runs, as stored, and for which profile.
@@ -121,7 +125,12 @@ object GestureOverviewSheet {
         SwipeDirection.UP to "↑", SwipeDirection.DOWN to "↓", SwipeDirection.LEFT to "←", SwipeDirection.RIGHT to "→"
     )
 
-    fun show(context: Context, viewModel: LauncherViewModel) {
+    // editGesture: opens a home-screen gesture's picker, as its own settings row does.
+    fun show(
+        context: Context,
+        viewModel: LauncherViewModel,
+        editGesture: (com.supernova.launcher.gesture.Gesture) -> Unit
+    ) {
         val sheet = Sheets.open(context)
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -129,17 +138,10 @@ object GestureOverviewSheet {
         }
         LayoutInflater.from(context).inflate(R.layout.sheet_handle, root, true)
         root.addView(TextView(context, null, 0, R.style.SheetTitle).apply {
-            setText(R.string.icon_swipes_overview)
+            setText(R.string.gesture_overview_title)
         })
         val hint = makeHint(context).also(root::addView)
-        val words = Words(
-            dock = context.getString(R.string.settings_section_dock),
-            folder = context.getString(R.string.folder),
-            page = { context.getString(R.string.page_number, it) },
-            appDefault = context.getString(R.string.icon_swipes_app_default),
-            unnamed = context.getString(R.string.icon_swipe_unnamed)
-        )
-        val currentEntries = entries(viewModel.state.value.model, viewModel.state.value.apps, words).toMutableList()
+        val currentEntries = HomeGestureEntries.overview(context, viewModel).toMutableList()
         val emptyView = makeEmptyView(context)
         val clearAllBtn = Button(context, null, 0, R.style.Widget_Supernova_Button_Text).apply {
             setText(R.string.icon_swipes_clear_all)
@@ -149,9 +151,14 @@ object GestureOverviewSheet {
             val hasAny = currentEntries.isNotEmpty()
             emptyView.visibility = if (hasAny) View.GONE else View.VISIBLE
             hint.visibility = if (hasAny) View.VISIBLE else View.GONE
-            clearAllBtn.visibility = if (hasAny) View.VISIBLE else View.GONE
+            clearAllBtn.visibility = if (currentEntries.any { it.gesture == null }) View.VISIBLE else View.GONE
         }
         adapter = rowAdapter(context, viewModel, currentEntries) { entry ->
+            entry.gesture?.let { gesture ->
+                sheet.dismiss()
+                editGesture(gesture)
+                return@rowAdapter
+            }
             clearEntry(viewModel, entry)
             currentEntries.remove(entry)
             adapter.submit(currentEntries)
@@ -209,10 +216,11 @@ object GestureOverviewSheet {
     }
 
     private fun clearEntry(viewModel: LauncherViewModel, entry: Entry) {
+        val direction = entry.direction ?: return
         if (entry.itemId != null) {
-            viewModel.setSwipeAction(entry.itemId, entry.direction, null, null)
+            viewModel.setSwipeAction(entry.itemId, direction, null, null)
         } else if (entry.appKey != null) {
-            viewModel.setAppDefaultSwipe(entry.appKey, entry.direction, null, null)
+            viewModel.setAppDefaultSwipe(entry.appKey, direction, null, null)
         }
     }
 
@@ -229,7 +237,7 @@ object GestureOverviewSheet {
     }
 
     private fun makeHint(context: Context): TextView = TextView(context).apply {
-        setText(R.string.icon_swipes_tap_to_clear)
+        setText(R.string.gesture_overview_hint)
         setTextColor(context.getColor(R.color.textSecondary))
         textSize = SUBTITLE_SP
         setPadding(context.dp(GUTTER_DP), 0, context.dp(GUTTER_DP), context.dp(GAP_DP))

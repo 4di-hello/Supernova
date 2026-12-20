@@ -83,6 +83,7 @@ object EnumLabels {
         GestureAction.VOICE_SEARCH -> R.string.action_voice_search
         GestureAction.PRIVATE_SPACE -> R.string.action_private_space
         GestureAction.LAUNCH_INTENT -> R.string.action_launch_shortcut
+        GestureAction.RUN_TASKER_TASK -> R.string.action_run_tasker_task
     }
 
     @StringRes

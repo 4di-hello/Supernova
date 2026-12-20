@@ -16,9 +16,9 @@ class IndicatorGeometryTest {
         // Above the top (0), a gap off, 2 thick.
         assertEquals(-1.5f, up.bottom, 0.001f)
         assertEquals(-3.5f, up.top, 0.001f)
-        // Centred, and longer than a third of the side.
+        // Centred, and about a quarter of the side long, as in Lawnchair.
         assertEquals(50f, (up.left + up.right) / 2f, 0.001f)
-        assertTrue(up.right - up.left > 100f / 3f)
+        assertEquals(24f, up.right - up.left, 0.001f)
     }
 
     @Test fun `every direction lies outside its own edge`() {

@@ -111,8 +111,8 @@ class SwipeIndicatorDrawable(
 internal object IndicatorGeometry {
     class Bar(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
-    // A nuance longer than a third of the side.
-    private const val BAR_FRACTION = 2.5f
+    // A quarter of the side, less a nuance: the length Lawnchair's marks have.
+    private const val LENGTH_FACTOR = 0.24f
 
     @Suppress("LongParameterList")
     fun bars(
@@ -124,7 +124,7 @@ internal object IndicatorGeometry {
         gap: Float
     ): List<Bar> {
         val half = side / 2f
-        val span = side / BAR_FRACTION
+        val span = side * LENGTH_FACTOR
         return buildList {
             if (directions.up) {
                 val bottom = cy - half - gap

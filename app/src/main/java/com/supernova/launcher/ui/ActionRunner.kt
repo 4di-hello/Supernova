@@ -136,6 +136,13 @@ class ActionRunner(
                 bound.payload?.let(host::launchIntentUri)
                 bound.payload != null
             }
+            GestureAction.RUN_TASKER_TASK -> {
+                val name = bound.payload
+                if (name != null && !com.supernova.launcher.data.TaskerTasks.run(activity, name)) {
+                    Toast.makeText(activity, R.string.tasker_missing, Toast.LENGTH_SHORT).show()
+                }
+                name != null
+            }
             GestureAction.TOGGLE_STATUS_BAR -> {
                 viewModel.set(Pref.hideStatusBar, !viewModel.state.value.prefs.hideStatusBar)
                 true

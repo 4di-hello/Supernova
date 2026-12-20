@@ -2029,7 +2029,7 @@ object SettingsCatalogue {
                 // The swipes set on single icons, which each icon's edit
                 // sheet holds: here all of them in one list.
                 SettingItem.Row(
-                    R.string.icon_swipes_overview,
+                    R.string.gesture_overview_title,
                     subtitle = { _ ->
                         val total = GestureOverviewSheet.count(viewModel.state.value.model)
                         if (total == 0) {

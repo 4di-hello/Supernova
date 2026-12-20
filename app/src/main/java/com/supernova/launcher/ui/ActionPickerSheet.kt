@@ -46,6 +46,8 @@ sealed class ActionPick {
     // Any exported activity of any app, as the add sheet's Activities row
     // places one: its launch intent, as an intent URI.
     data class Activity(val intentUri: String, val label: String) : ActionPick()
+    // A Tasker task, run by its name.
+    data class TaskerTask(val name: String, val label: String) : ActionPick()
 }
 
 // The action picker for gestures and icon swipes: three tabs, each a list
@@ -69,7 +71,7 @@ class ActionPickerSheet private constructor(
     // user/package/class key.
     private var opened: String? = null
     private var activitiesOpened: String? = null
-    private val appRowBuilder = PickerAppRows(context, viewModel)
+    private val appRowBuilder = PickerAppRows(context, viewModel, offerTasks = !appsOnly)
     private var rebuildApps: (focus: String?) -> Unit = {}
 
     private val sheet = Sheets.open(context)
@@ -280,7 +282,9 @@ class ActionPickerSheet private constructor(
                 activitiesOpened = null
                 rebuildApps(null)
             }
-            viewModel.appCatalog().appShortcuts(app.packageName, app.userSerial).isEmpty() ->
+            // Tasker opens for its tasks even with no shortcuts.
+            viewModel.appCatalog().appShortcuts(app.packageName, app.userSerial).isEmpty() &&
+                (appsOnly || !com.supernova.launcher.data.TaskerTasks.isTasker(app.packageName)) ->
                 picked(ActionPick.App(app))
             else -> {
                 opened = key
@@ -299,6 +303,7 @@ class ActionPickerSheet private constructor(
                 activitiesOpened = if (activitiesOpened == key) null else key
                 rebuildApps(key)
             },
+            refresh = { rebuildApps(key) },
             pick = ::picked
         )
     }.getOrDefault(emptyList())
@@ -399,7 +404,10 @@ class ActionPickerSheet private constructor(
             holder.icon.setImageDrawable(row.icon)
             holder.root.isClickable = row.look != RowLook.HEADER
             val choice = row.look != RowLook.HEADER
-            holder.root.setOnClickListener(if (choice) View.OnClickListener { row.onClick() } else null)
+            // A row's failure is noted for the crash log and the picker stays up.
+            holder.root.setOnClickListener(
+                if (choice) View.OnClickListener { runLogged("run a picker row") { row.onClick() } } else null
+            )
         }
     }
 

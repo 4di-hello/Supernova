@@ -66,6 +66,9 @@ enum class GestureAction {
     // direct dial, a Maps route). Payload = the intent's URI.
     LAUNCH_INTENT,
 
+    // Runs a Tasker task by its name (data/TaskerTasks). Payload = the name.
+    RUN_TASKER_TASK,
+
     // Re-runs a saved query in the search overlay. The payload is the query
     // itself, so this only ever comes from a pinned recent search - never from
     // the gesture pickers, which have no query to offer.
@@ -74,7 +77,7 @@ enum class GestureAction {
     // Actions that mean nothing without a target.
     val needsPayload: Boolean
         get() = this == LAUNCH_APP || this == LAUNCH_SHORTCUT || this == JUMP_TO_PAGE ||
-            this == SEARCH_QUERY || this == LAUNCH_INTENT
+            this == SEARCH_QUERY || this == LAUNCH_INTENT || this == RUN_TASKER_TASK
 
     companion object {
         fun fromName(name: String): GestureAction =
@@ -170,7 +173,7 @@ object GestureDefaults {
     val pickerActions: List<GestureAction> = GestureAction.entries.filterNot {
         it == GestureAction.NONE || it == GestureAction.LAUNCH_APP || it == GestureAction.LAUNCH_SHORTCUT ||
             it == GestureAction.LAUNCH_INTENT || it == GestureAction.LAUNCH_FOLDER_ITEM ||
-            it == GestureAction.SEARCH_QUERY
+            it == GestureAction.SEARCH_QUERY || it == GestureAction.RUN_TASKER_TASK
     }
 
     // Whether a swipe up on the home screen pulls the drawer in, the gesture

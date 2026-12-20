@@ -30,7 +30,13 @@ internal class PickerRow(
 // shortcuts in groups - fixed ones, recent ones (chats, routes: what the app
 // published as it was used), and ones pinned here (an installed web app is
 // one) - and a closed group of the activities it lets others start.
-internal class PickerAppRows(private val context: Context, private val viewModel: LauncherViewModel) {
+internal class PickerAppRows(
+    private val context: Context,
+    private val viewModel: LauncherViewModel,
+    // Tasker's tasks under Tasker: only where a pick of one is taken up.
+    private val offerTasks: Boolean
+) {
+    private val taskerRows = PickerTaskerRows(context)
 
     // Which group a shortcut is listed in. A pinned one that the app also
     // publishes stays with the app's own.
@@ -40,6 +46,7 @@ internal class PickerAppRows(private val context: Context, private val viewModel
         app: LaunchableApp,
         activitiesOpen: Boolean,
         toggleActivities: () -> Unit,
+        refresh: () -> Unit,
         pick: (ActionPick) -> Unit
     ): List<PickerRow> {
         val catalog = viewModel.appCatalog()
@@ -64,7 +71,9 @@ internal class PickerAppRows(private val context: Context, private val viewModel
                 listOf(header(title)) + infos.map { shortcutRow(app, it, appIcon, pick) }
             }
         }
-        return listOf(openApp) + shortcutRows + activityRows(app, appIcon, activitiesOpen, toggleActivities, pick)
+        val tasks = if (offerTasks) taskerRows.under(app, appIcon, refresh, pick) else emptyList()
+        return listOf(openApp) + shortcutRows + tasks +
+            activityRows(app, appIcon, activitiesOpen, toggleActivities, pick)
     }
 
     private fun header(title: Int) = PickerRow(null, context.getString(title), look = RowLook.HEADER) {}

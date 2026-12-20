@@ -1226,7 +1226,6 @@
     <string name="set_swipe_left_action">Aktion für Wischen nach links festlegen</string>
     <string name="set_swipe_right_action">Aktion für Wischen nach rechts festlegen</string>
     <string name="swipe_inherited">%1$s (App-Standard)</string>
-    <string name="icon_swipes_overview">Icon- &amp; Ordner-Wischgesten</string>
     <plurals name="icon_swipes_overview_count">
         <item quantity="one">%d Wischgeste festgelegt</item>
         <item quantity="other">%d Wischgesten festgelegt</item>
@@ -1239,7 +1238,6 @@
     <string name="gesture_try">Testen</string>
     <string name="gesture_try_failed">Ließ sich nicht starten</string>
     <string name="gesture_target_missing">Ziel fehlt</string>
-    <string name="icon_swipes_tap_to_clear">Tippe auf eine Zeile, um sie zu entfernen</string>
     <!-- Biometrie- und Gerätesperre -->
     <string name="folder_lock_biometric">Mit Biometrie sperren</string>
     <string name="folder_lock_biometric_summary">Fingerabdruck, Gesichtserkennung oder Displaysperre zum Öffnen verlangen</string>
@@ -1262,4 +1260,13 @@
     <string name="smartspace_show_calendar_summary">Zeigt den nächsten lokalen Termin an, wenn Kalenderzugriff erteilt wurde</string>
     <string name="smartspace_show_media">Aktuelle Wiedergabe</string>
     <string name="smartspace_show_media_summary">Zeigt laufende Medienwiedergabe an, wenn Benachrichtigungszugriff aktiv ist</string>
+    <string name="action_run_tasker_task">Tasker-Aufgabe ausführen</string>
+    <string name="picker_group_tasker_tasks">Aufgaben</string>
+    <string name="picker_tasker_allow">Zugriff auf Tasker-Aufgaben erlauben</string>
+    <string name="picker_tasker_external">In Tasker „Externen Zugriff erlauben“ einschalten (Einstellungen › Verschiedenes)</string>
+    <string name="picker_tasker_none">Noch keine Aufgaben in Tasker</string>
+    <string name="tasker_missing">Tasker ist nicht installiert</string>
+    <string name="gesture_overview_title">Gesten-Übersicht</string>
+    <string name="gesture_overview_home">Geste auf dem Startbildschirm</string>
+    <string name="gesture_overview_hint">Tippe auf eine Startbildschirm-Geste, um sie zu ändern, oder auf eine Icon-Wischgeste, um sie zu entfernen</string>
 </resources>
