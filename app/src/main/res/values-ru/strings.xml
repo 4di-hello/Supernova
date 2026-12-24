@@ -606,7 +606,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Сбоев не записано, но в журнале есть ошибки, после которых приложение смогло продолжить работу. Если что-то не работает, отправьте журнал разработчику, а затем очистите его.</string>
     <string name="crash_log_share">Отправить журнал сбоев</string>
-    <string name="crash_log_share_button">Отправить</string>
     <string name="crash_log_clear">Очистить</string>
     <string name="crash_log_subject">Журнал сбоев Supernova</string>
     <string name="crash_log_share_failed">Не удалось отправить журнал сбоев: %1$s</string>

@@ -589,7 +589,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Não há falhas registradas, mas o registro contém problemas dos quais o app se recuperou. Se algo não estiver funcionando, compartilhe-o com o desenvolvedor e depois limpe-o.</string>
     <string name="crash_log_share">Compartilhar registro de falhas</string>
-    <string name="crash_log_share_button">Enviar</string>
     <string name="crash_log_clear">Limpar</string>
     <string name="crash_log_subject">Registro de falhas do Supernova</string>
     <string name="crash_log_share_failed">Não foi possível compartilhar o registro de falhas: %1$s</string>

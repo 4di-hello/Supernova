@@ -606,7 +606,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Nie zarejestrowano żadnych awarii, ale log zawiera problemy, z którymi aplikacja sobie poradziła. Jeśli coś nie działa, udostępnij go programiście, a następnie wyczyść.</string>
     <string name="crash_log_share">Udostępnij log błędów</string>
-    <string name="crash_log_share_button">Udostępnij</string>
     <string name="crash_log_clear">Wyczyść</string>
     <string name="crash_log_subject">Log błędów Supernova</string>
     <string name="crash_log_share_failed">Nie udało się udostępnić logu błędów: %1$s</string>

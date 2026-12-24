@@ -697,7 +697,6 @@
     <string name="crash_log_recovered_message">No crashes are on record, but the log holds problems the app recovered from. Share it with the developer if something isn\'t working, then clear it.</string>
     <string name="crash_log_share">Share crash log</string>
     <!-- Short, so the dialog's three buttons fit on one row. -->
-    <string name="crash_log_share_button">Share</string>
     <!-- Button: deletes the crash log. Keep it short. -->
     <string name="crash_log_clear">Clear</string>
     <string name="crash_log_subject">Supernova crash log</string>
@@ -1430,4 +1429,11 @@
     <string name="gesture_overview_title">Gesture overview</string>
     <string name="gesture_overview_home">Home screen gesture</string>
     <string name="gesture_overview_hint">Tap a home screen gesture to change it, or an icon swipe to remove it</string>
+    <string name="crash_report_title">Supernova crashed</string>
+    <plurals name="crash_report_message">
+        <item quantity="one">Supernova crashed %d time since it last asked. Sending the crash log helps get it fixed. It goes only where you choose to share it.</item>
+        <item quantity="other">Supernova crashed %d times since it last asked. Sending the crash log helps get it fixed. It goes only where you choose to share it.</item>
+    </plurals>
+    <string name="crash_report_send">Report error</string>
+    <string name="crash_report_later">Not now</string>
 </resources>

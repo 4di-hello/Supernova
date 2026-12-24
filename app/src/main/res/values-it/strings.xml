@@ -589,7 +589,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Non ci sono arresti anomali registrati, ma il log contiene problemi che l’app ha superato. Se qualcosa non funziona, condividilo con lo sviluppatore, poi cancellalo.</string>
     <string name="crash_log_share">Condividi log degli arresti anomali</string>
-    <string name="crash_log_share_button">Condividi</string>
     <string name="crash_log_clear">Cancella</string>
     <string name="crash_log_subject">Log degli arresti anomali di Supernova</string>
     <string name="crash_log_share_failed">Impossibile condividere il log degli arresti anomali: %1$s</string>

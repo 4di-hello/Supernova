@@ -638,7 +638,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Es wurden keine Abstürze aufgezeichnet, aber das Protokoll enthält Probleme, die die App selbst behoben hat. Wenn etwas nicht funktioniert, teile das Protokoll mit dem Entwickler. Lösche es danach.</string>
     <string name="crash_log_share">Absturzprotokoll teilen</string>
-    <string name="crash_log_share_button">Teilen</string>
     <string name="crash_log_clear">Löschen</string>
     <string name="crash_log_subject">Supernova-Absturzprotokoll</string>
     <string name="crash_log_share_failed">Das Absturzprotokoll konnte nicht geteilt werden: %1$s</string>
@@ -1269,4 +1268,11 @@
     <string name="gesture_overview_title">Gesten-Übersicht</string>
     <string name="gesture_overview_home">Geste auf dem Startbildschirm</string>
     <string name="gesture_overview_hint">Tippe auf eine Startbildschirm-Geste, um sie zu ändern, oder auf eine Icon-Wischgeste, um sie zu entfernen</string>
+    <string name="crash_report_title">Supernova ist abgestürzt</string>
+    <plurals name="crash_report_message">
+        <item quantity="one">Supernova ist seit der letzten Nachfrage %d-mal abgestürzt. Das Absturzprotokoll hilft, den Fehler zu beheben. Es geht nur dorthin, wo du es teilst.</item>
+        <item quantity="other">Supernova ist seit der letzten Nachfrage %d-mal abgestürzt. Das Absturzprotokoll hilft, den Fehler zu beheben. Es geht nur dorthin, wo du es teilst.</item>
+    </plurals>
+    <string name="crash_report_send">Fehler melden</string>
+    <string name="crash_report_later">Nicht jetzt</string>
 </resources>

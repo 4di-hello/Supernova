@@ -555,7 +555,6 @@
     </plurals>
     <string name="crash_log_recovered_message">没有崩溃记录，但日志中有应用已从中恢复的问题。如果有功能不正常，请将日志分享给开发者，然后清除日志。</string>
     <string name="crash_log_share">分享崩溃日志</string>
-    <string name="crash_log_share_button">分享</string>
     <string name="crash_log_clear">清除</string>
     <string name="crash_log_subject">Supernova 崩溃日志</string>
     <string name="crash_log_share_failed">无法分享崩溃日志：%1$s</string>

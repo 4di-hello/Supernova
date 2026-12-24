@@ -1167,6 +1167,8 @@ class LauncherActivity :
         // while the launcher was away; its key skips it otherwise. Only once
         // the dock has been set up from the saved settings.
         if (appliedDockChrome != null) applyDockChrome(viewModel.state.value.prefs)
+        // After a crash, once: whether to send the report.
+        CrashReport.offerIfNew(this)
     }
 
     override fun onPause() {

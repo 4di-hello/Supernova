@@ -589,7 +589,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Aucun plantage n’est enregistré, mais le journal contient des problèmes dont l’appli s’est remise. Partagez-le avec le développeur si quelque chose ne fonctionne pas, puis effacez-le.</string>
     <string name="crash_log_share">Partager le journal des plantages</string>
-    <string name="crash_log_share_button">Partager</string>
     <string name="crash_log_clear">Effacer</string>
     <string name="crash_log_subject">Journal des plantages de Supernova</string>
     <string name="crash_log_share_failed">Impossible de partager le journal des plantages : %1$s</string>

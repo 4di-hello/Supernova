@@ -2138,39 +2138,13 @@ class SettingsActivity : AppCompatActivity() {
                     resources.getQuantityString(R.plurals.crash_log_message, count, count)
                 }
             )
-            .setPositiveButton(R.string.crash_log_share_button) { _, _ -> shareCrashLog() }
+            .setPositiveButton(R.string.crash_report_send) { _, _ -> CrashReport.share(this) }
             .setNeutralButton(R.string.crash_log_clear) { _, _ ->
-                SupernovaApp.crashLog(this).delete()
-                // The copy staged for an earlier share goes with it.
-                runLogged("clear shared crash log") {
-                    com.supernova.launcher.data.ShareStaging.forget(this, CRASH_LOG_SHARE_NAME)
-                }
+                CrashReport.clear(this)
                 render()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
-    }
-
-    // Staged by ShareStaging like the backup.
-    private fun shareCrashLog() {
-        runLogged("share crash log") {
-            val header = "Supernova ${SupernovaApp.versionLabel(this)}\n" +
-                "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
-                "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n"
-            val uri = com.supernova.launcher.data.ShareStaging.stage(
-                this, CRASH_LOG_SHARE_NAME, header + SupernovaApp.crashLog(this).readText()
-            )
-            val send = Intent(Intent.ACTION_SEND)
-                .setType("text/plain")
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_log_subject))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(send, getString(R.string.crash_log_share)))
-        }.onFailure {
-            val text = getString(R.string.crash_log_share_failed, it.reason(this@SettingsActivity))
-            Toast.makeText(this, text, Toast.LENGTH_LONG)
-                .show()
-        }
     }
 
     private fun confirmResetCustomIcons() {
@@ -2756,7 +2730,6 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val DISABLED_ALPHA = 0.38f
-        private const val CRASH_LOG_SHARE_NAME = "supernova-crash-log.txt"
         // The drawer grid preview at Auto: portrait rows and columns, and the
         // landscape box's short and long side.
         private const val AUTO_PREVIEW_ROWS = 6
