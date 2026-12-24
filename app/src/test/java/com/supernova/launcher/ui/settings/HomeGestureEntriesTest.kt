@@ -41,9 +41,14 @@ class HomeGestureEntriesTest {
         assertEquals("DOUBLE_TAP · A", title)
     }
 
-    @Test fun `any other action is a launcher action`() {
+    @Test fun `a Tasker task is checked as the task, any other action as a launcher action`() {
         val task = GestureBinding(GestureAction.RUN_TASKER_TASK, "Licht")
         assertEquals(ActionShortcut.encode(GestureAction.RUN_TASKER_TASK, "Licht"), HomeGestureEntries.stored(task))
-        assertEquals(GestureTargets.Target.Launcher, GestureTargets.parse(HomeGestureEntries.stored(task), 0))
+        assertEquals(
+            GestureTargets.Target.TaskerTask("Licht"),
+            GestureTargets.parse(HomeGestureEntries.stored(task), 0)
+        )
+        val drawer = GestureBinding(GestureAction.OPEN_DRAWER)
+        assertEquals(GestureTargets.Target.Launcher, GestureTargets.parse(HomeGestureEntries.stored(drawer), 0))
     }
 }

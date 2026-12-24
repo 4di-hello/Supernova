@@ -13,6 +13,8 @@ object GestureTargets {
         data class App(val packageName: String, val className: String, val userSerial: Long) : Target
         data class Shortcut(val packageName: String, val shortcutId: String, val userSerial: Long) : Target
         data class Intent(val uri: String) : Target
+        // A Tasker task, by the name it runs by.
+        data class TaskerTask(val name: String) : Target
         data object Unreadable : Target
     }
 
@@ -23,6 +25,10 @@ object GestureTargets {
         // default home app only.
         fun shortcutPresent(packageName: String, shortcutId: String, userSerial: Long): Boolean?
         fun intentStarts(uri: String): Boolean
+
+        // Whether Tasker has a task of that name: false with no Tasker, null
+        // where Tasker won't say (no access, external access off).
+        fun taskerTaskPresent(name: String): Boolean? = null
     }
 
     enum class Health { OK, BROKEN, UNKNOWN }
@@ -31,8 +37,10 @@ object GestureTargets {
     // swipes were) - the swiped icon's.
     fun parse(stored: String, fallbackSerial: Long): Target {
         val (target, serial) = LaunchTarget.parse(stored)
+        val action = ActionShortcut.decode(stored)
         return when {
-            ActionShortcut.decode(stored) != null -> Target.Launcher
+            action?.action == GestureAction.RUN_TASKER_TASK -> Target.TaskerTask(action.payload.orEmpty())
+            action != null -> Target.Launcher
             stored.startsWith(INTENT_SCHEME) -> Target.Intent(stored)
             target.contains('|') ->
                 Target.Shortcut(target.substringBefore('|'), target.substringAfter('|'), serial ?: fallbackSerial)
@@ -47,14 +55,18 @@ object GestureTargets {
         Target.Unreadable -> Health.BROKEN
         is Target.App -> if (lookups.appInstalled(target.packageName, target.userSerial)) Health.OK else Health.BROKEN
         is Target.Intent -> if (lookups.intentStarts(target.uri)) Health.OK else Health.BROKEN
+        is Target.TaskerTask -> said(lookups.taskerTaskPresent(target.name))
         is Target.Shortcut -> when {
             !lookups.appInstalled(target.packageName, target.userSerial) -> Health.BROKEN
-            else -> when (lookups.shortcutPresent(target.packageName, target.shortcutId, target.userSerial)) {
-                true -> Health.OK
-                false -> Health.BROKEN
-                null -> Health.UNKNOWN
-            }
+            else -> said(lookups.shortcutPresent(target.packageName, target.shortcutId, target.userSerial))
         }
+    }
+
+    // What a lookup that may not know answered.
+    private fun said(present: Boolean?): Health = when (present) {
+        true -> Health.OK
+        false -> Health.BROKEN
+        null -> Health.UNKNOWN
     }
 
     private const val INTENT_SCHEME = "intent:"

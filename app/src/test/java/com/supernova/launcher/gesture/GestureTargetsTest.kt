@@ -52,4 +52,21 @@ class GestureTargetsTest {
         assertEquals(Health.BROKEN, GestureTargets.health(Target.Intent("intent:#"), Fake(intents = false)))
         assertEquals(Health.BROKEN, GestureTargets.health(Target.Unreadable, Fake()))
     }
+
+    private class TaskerFake(val present: Boolean?) : GestureTargets.Lookups {
+        override fun appInstalled(packageName: String, userSerial: Long) = true
+        override fun shortcutPresent(packageName: String, shortcutId: String, userSerial: Long) = true
+        override fun intentStarts(uri: String) = true
+        override fun taskerTaskPresent(name: String) = present
+    }
+
+    @Test fun aTaskerTaskIsCheckedByItsName() {
+        val target = GestureTargets.parse(ActionShortcut.encode(GestureAction.RUN_TASKER_TASK, "Licht"), 0)
+        assertEquals(Target.TaskerTask("Licht"), target)
+        assertEquals(Health.OK, GestureTargets.health(target, TaskerFake(true)))
+        assertEquals(Health.BROKEN, GestureTargets.health(target, TaskerFake(false)))
+        assertEquals(Health.UNKNOWN, GestureTargets.health(target, TaskerFake(null)))
+        // A fake that knows nothing of Tasker can't tell.
+        assertEquals(Health.UNKNOWN, GestureTargets.health(target, Fake()))
+    }
 }

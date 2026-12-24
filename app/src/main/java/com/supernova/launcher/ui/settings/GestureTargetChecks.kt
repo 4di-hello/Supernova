@@ -7,6 +7,7 @@ import android.os.UserManager
 import com.supernova.launcher.HomeRole
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.StoredIntents
+import com.supernova.launcher.data.TaskerTasks
 import com.supernova.launcher.gesture.GestureTargets
 import com.supernova.launcher.gesture.GestureTargets.Target
 import com.supernova.launcher.ui.LauncherViewModel
@@ -28,10 +29,18 @@ internal class GestureTargetChecks(
 
     override fun intentStarts(uri: String) = StoredIntents.launchable(context, uri) != null
 
+    // Asked of Tasker once, as the overview opens.
+    private val taskerListing by lazy { TaskerTasks.list(context) }
+
+    override fun taskerTaskPresent(name: String): Boolean? = when {
+        TaskerTasks.installed(context.packageManager) == null -> false
+        else -> (taskerListing as? TaskerTasks.Listing.Tasks)?.tasks?.any { it.name == name }
+    }
+
     // Whether this target can be tried from here: a launcher action needs
     // the home screen, and a direct dial would place a call.
     fun canTry(target: Target): Boolean = when (target) {
-        is Target.App, is Target.Shortcut -> true
+        is Target.App, is Target.Shortcut, is Target.TaskerTask -> true
         is Target.Intent -> StoredIntents.launchable(context, target.uri)?.action != Intent.ACTION_CALL
         else -> false
     }
@@ -52,6 +61,7 @@ internal class GestureTargetChecks(
                 true
             }
             is Target.Shortcut -> startShortcut(target)
+            is Target.TaskerTask -> TaskerTasks.run(context, target.name)
             is Target.Intent -> StoredIntents.launchable(context, target.uri)?.let { context.startActivity(it) } != null
             else -> false
         }

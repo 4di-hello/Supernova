@@ -74,6 +74,15 @@ class ActionPickerSheet private constructor(
     private val appRowBuilder = PickerAppRows(context, viewModel, offerTasks = !appsOnly)
     private var rebuildApps: (focus: String?) -> Unit = {}
 
+    // The apps that open in the list (an arrow at the end): those with
+    // shortcuts and, where its tasks are offered, Tasker. Asked once.
+    private val publishers: Set<String> by lazy {
+        val catalog = viewModel.appCatalog()
+        val profiles = viewModel.appsForPicking().map { it.userSerial }.distinct()
+            .mapNotNull { serial -> catalog.userForSerial(serial)?.let { serial to it } }.toMap()
+        com.supernova.launcher.data.ShortcutPublishers.of(context, profiles)
+    }
+
     private val sheet = Sheets.open(context)
     private val adapter =
         RowAdapter(context.getColor(R.color.textPrimary), context.getColor(R.color.textSecondary))
@@ -263,9 +272,13 @@ class ActionPickerSheet private constructor(
         com.supernova.launcher.data.LabelOrder.sorted(viewModel.appsForPicking()) { it.label }.flatMap { app ->
             val key = viewModel.hiddenKey(app)
             val isOpen = key == opened
+            val opens = isOpen ||
+                com.supernova.launcher.data.ShortcutPublishers.key(app.userSerial, app.packageName) in publishers ||
+                (!appsOnly && com.supernova.launcher.data.TaskerTasks.isTasker(app.packageName))
             val head = PickerRow(
                 viewModel.appCatalog().iconFor(app), app.label,
-                look = if (isOpen) RowLook.OPENED else RowLook.PLAIN, opens = Opening(key, isOpen)
+                look = if (isOpen) RowLook.OPENED else RowLook.PLAIN,
+                opens = if (opens) Opening(key, isOpen) else null
             ) { pickAppOrShortcut(app) }
             if (isOpen) listOf(head) + under(app, key) else listOf(head)
         }
