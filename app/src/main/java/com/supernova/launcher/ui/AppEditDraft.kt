@@ -33,6 +33,9 @@ internal class AppEditDraft(
 ) {
     // The icon drawn with an edit; null when the item has none to preview.
     var preview: ((AppOverride) -> Drawable?)? = null
+    // App-level custom search tags; shown for apps, hidden for shortcuts/folders.
+    var showSearchTags: Boolean = false
+    var initialSearchTags: String? = null
 
     var shape: String? = saved.iconShape
     var pack: String? = saved.iconPackPackage
@@ -47,18 +50,21 @@ internal class AppEditDraft(
     private var savedEdit: AppOverride? = null
     private var previewJob: Job? = null
 
+    private val savedInitial = saved
+
     // The edit the sheet would save now. The name is the one typed, kept
     // only when it differs from the default.
     fun edit(): AppOverride {
         val typed = typedLabel
-        return AppOverride(
+        return savedInitial.copy(
             customLabel = typed.takeIf { it.isNotEmpty() && it != defaultLabel },
             hideLabel = binding.hideLabelSwitch.isChecked,
             iconShape = shape,
             iconPackPackage = if (icon != null) pack else null,
             iconDrawableName = icon,
             iconBase64 = photo,
-            iconVariant = variant
+            iconVariant = variant,
+            searchTags = if (showSearchTags) typedSearchTags else savedInitial.searchTags
         )
     }
 
@@ -72,6 +78,7 @@ internal class AppEditDraft(
         photo = icon.iconBase64
         variant = icon.iconVariant
         binding.editLabel.setText(defaultLabel)
+        if (showSearchTags) binding.editSearchTags.setText(icon.searchTags.orEmpty())
         binding.hideLabelSwitch.isChecked = false
         binding.variantGroup.check(VARIANT_IDS[variant] ?: R.id.variantDefault)
         refresh()
@@ -79,11 +86,19 @@ internal class AppEditDraft(
 
     val typedLabel: String get() = binding.editLabel.text?.toString().orEmpty().trim()
 
+    val typedSearchTags: String?
+        get() = binding.editSearchTags.text?.toString().orEmpty().trim().takeIf { it.isNotEmpty() }
+
     // Wires the live parts; call once the name field and switch hold the
     // saved values.
     fun bind() {
         bindVariants()
         bindShapes()
+        if (showSearchTags) {
+            binding.editSearchTagsLayout.visibility = View.VISIBLE
+            binding.editSearchTags.setText(initialSearchTags.orEmpty())
+            binding.editSearchTags.doAfterTextChanged { refresh() }
+        }
         binding.editLabel.doAfterTextChanged { refresh() }
         binding.hideLabelSwitch.setOnCheckedChangeListener { _, _ -> refresh() }
         savedEdit = edit()
@@ -136,6 +151,7 @@ internal class AppEditDraft(
                 ?.let { add(context.getString(R.string.edit_change_icon, it)) }
             VARIANT_NAMES[variant]?.let { add(context.getString(it)) }
             shape?.let { add(shapeLabel(IconShape.fromName(it))) }
+            if (showSearchTags && typedSearchTags != null) add(context.getString(R.string.edit_change_tags))
         }
         val group = binding.previewChanges
         group.removeAllViews()
@@ -157,7 +173,7 @@ internal class AppEditDraft(
     }
 
     // Save counts what changed since the sheet opened: name, hidden name,
-    // icon, style, shape.
+    // icon, style, shape, search tags.
     private fun renderSave() {
         val before = savedEdit ?: return
         val now = edit()
@@ -167,7 +183,8 @@ internal class AppEditDraft(
             now.iconPackPackage != before.iconPackPackage || now.iconDrawableName != before.iconDrawableName ||
                 now.iconBase64 != before.iconBase64,
             now.iconVariant != before.iconVariant,
-            now.iconShape != before.iconShape
+            now.iconShape != before.iconShape,
+            now.searchTags != before.searchTags
         ).count { it }
         binding.saveButton.text = if (count == 0) {
             context.getString(R.string.save)

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The layout and settings go to Android's cloud backup only where it is
+     end-to-end encrypted with the phone's screen lock: they name hidden apps,
+     stored shortcuts and photos. A phone-to-phone transfer is local. -->
 <data-extraction-rules>
-    <cloud-backup>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="file" path="datastore/supernova_store.preferences_pb" />
     </cloud-backup>
     <device-transfer>

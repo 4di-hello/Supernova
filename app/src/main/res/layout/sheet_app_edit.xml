@@ -133,6 +133,27 @@
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Custom search keywords for apps (comma-separated); hidden for
+                 folders and shortcuts. -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/editSearchTagsLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_ml"
+                android:layout_marginTop="@dimen/space_sm"
+                android:hint="@string/edit_search_tags"
+                android:visibility="gone"
+                app:helperText="@string/edit_search_tags_hint">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/editSearchTags"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text"
+                    android:maxLength="200"
+                    android:maxLines="2" />
+            </com.google.android.material.textfield.TextInputLayout>
+
             <LinearLayout
                 android:id="@+id/hideLabelRow"
                 style="@style/SheetRow"
@@ -357,6 +378,48 @@
                     android:layout_marginStart="@dimen/space_ms" />
             </LinearLayout>
 
+            <!-- Folders only: require biometric / device unlock to open. -->
+            <LinearLayout
+                android:id="@+id/folderLockedRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/space_ml"
+                android:paddingVertical="@dimen/space_ms"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/folder_lock_biometric"
+                        android:textColor="@color/textPrimary"
+                        android:textSize="@dimen/text_body" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xxs"
+                        android:text="@string/folder_lock_biometric_summary"
+                        android:textColor="@color/textSecondary"
+                        android:textSize="@dimen/text_secondary" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/folderLockedSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_ms" />
+            </LinearLayout>
+
             <!-- Per-item swipe gestures. Shown only when editing a placed
                  workspace item (drawer edits are app-level and have no swipe
                  target). -->
@@ -385,6 +448,34 @@
 
                 <TextView
                     android:id="@+id/swipeDownValue"
+                    style="@style/SheetRowValue" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/swipeLeftRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/swipe_left_title" />
+
+                <TextView
+                    android:id="@+id/swipeLeftValue"
+                    style="@style/SheetRowValue" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/swipeRightRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/swipe_right_title" />
+
+                <TextView
+                    android:id="@+id/swipeRightValue"
                     style="@style/SheetRowValue" />
             </LinearLayout>
 

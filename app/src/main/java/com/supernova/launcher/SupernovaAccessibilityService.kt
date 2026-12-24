@@ -44,6 +44,8 @@ class SupernovaAccessibilityService : AccessibilityService() {
 
         fun showQuickSettings(): Boolean = perform(GLOBAL_ACTION_QUICK_SETTINGS)
 
+        fun showNotifications(): Boolean = perform(GLOBAL_ACTION_NOTIFICATIONS)
+
         private fun perform(action: Int): Boolean {
             val service = instance ?: return false
             return service.performGlobalAction(action)

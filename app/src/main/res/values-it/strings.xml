@@ -540,6 +540,7 @@
     <string name="group_folders_header">Cartelle</string>
     <string name="group_empty">Nessun contenuto</string>
     <string name="picker_tab_apps">App</string>
+    <string name="picker_open_app">Apri l\'app</string>
     <string name="swipe_down_haptic">Feedback aptico scorrendo verso il basso</string>
     <string name="swipe_down_haptic_summary">Una leggera vibrazione quando le notifiche si aprono scorrendo verso il basso</string>
     <string name="picker_tab_shortcuts">Scorciatoie</string>
@@ -588,7 +589,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Non ci sono arresti anomali registrati, ma il log contiene problemi che l’app ha superato. Se qualcosa non funziona, condividilo con lo sviluppatore, poi cancellalo.</string>
     <string name="crash_log_share">Condividi log degli arresti anomali</string>
-    <string name="crash_log_share_button">Condividi</string>
     <string name="crash_log_clear">Cancella</string>
     <string name="crash_log_subject">Log degli arresti anomali di Supernova</string>
     <string name="crash_log_share_failed">Impossibile condividere il log degli arresti anomali: %1$s</string>
@@ -887,6 +887,8 @@
     <string name="action_toggle_dock">Mostra/nascondi dock</string>
     <string name="action_jump_to_page">Vai a una pagina</string>
     <string name="action_desktop_previews">Anteprime delle pagine</string>
+    <string name="action_open_wallpapers">Sfondi</string>
+    <string name="action_edit_home">Modifica schermata Home</string>
     <string name="action_open_feed">Pagina del feed</string>
     <string name="action_voice_search">Ricerca vocale</string>
     <string name="action_private_space">Spazio privato</string>

@@ -540,6 +540,7 @@
     <string name="group_folders_header">Pastas</string>
     <string name="group_empty">Vazio</string>
     <string name="picker_tab_apps">Apps</string>
+    <string name="picker_open_app">Abrir o app</string>
     <string name="swipe_down_haptic">Retorno tátil ao deslizar para baixo</string>
     <string name="swipe_down_haptic_summary">Vibra de leve ao deslizar para baixo para abrir as notificações</string>
     <string name="picker_tab_shortcuts">Atalhos</string>
@@ -588,7 +589,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Não há falhas registradas, mas o registro contém problemas dos quais o app se recuperou. Se algo não estiver funcionando, compartilhe-o com o desenvolvedor e depois limpe-o.</string>
     <string name="crash_log_share">Compartilhar registro de falhas</string>
-    <string name="crash_log_share_button">Enviar</string>
     <string name="crash_log_clear">Limpar</string>
     <string name="crash_log_subject">Registro de falhas do Supernova</string>
     <string name="crash_log_share_failed">Não foi possível compartilhar o registro de falhas: %1$s</string>
@@ -887,6 +887,8 @@
     <string name="action_toggle_dock">Mostrar ou ocultar dock</string>
     <string name="action_jump_to_page">Ir para uma página</string>
     <string name="action_desktop_previews">Visão geral das páginas</string>
+    <string name="action_open_wallpapers">Planos de fundo</string>
+    <string name="action_edit_home">Editar tela inicial</string>
     <string name="action_open_feed">Página do feed</string>
     <string name="action_voice_search">Pesquisa por voz</string>
     <string name="action_private_space">Espaço privado</string>

@@ -64,6 +64,8 @@ object EnumLabels {
         GestureAction.OPEN_DRAWER -> R.string.action_open_drawer
         GestureAction.EXPAND_NOTIFICATIONS -> R.string.action_expand_notifications
         GestureAction.OPEN_SETTINGS -> R.string.action_open_settings
+        GestureAction.OPEN_WALLPAPERS -> R.string.action_open_wallpapers
+        GestureAction.EDIT_HOME -> R.string.action_edit_home
         GestureAction.LOCK_SCREEN -> R.string.action_lock_screen
         GestureAction.DEFAULT_PAGE -> R.string.action_default_page
         GestureAction.OPEN_SEARCH -> R.string.action_open_search
@@ -81,6 +83,7 @@ object EnumLabels {
         GestureAction.VOICE_SEARCH -> R.string.action_voice_search
         GestureAction.PRIVATE_SPACE -> R.string.action_private_space
         GestureAction.LAUNCH_INTENT -> R.string.action_launch_shortcut
+        GestureAction.RUN_TASKER_TASK -> R.string.action_run_tasker_task
     }
 
     @StringRes
@@ -397,5 +400,13 @@ object EnumLabels {
         LabelFont.CONDENSED -> R.string.font_condensed
         LabelFont.SERIF -> R.string.font_serif
         LabelFont.MONOSPACE -> R.string.font_monospace
+    }
+
+    @StringRes
+    fun of(interval: com.supernova.launcher.data.ExternalBackupInterval): Int = when (interval) {
+        com.supernova.launcher.data.ExternalBackupInterval.OFF -> R.string.mode_off
+        com.supernova.launcher.data.ExternalBackupInterval.DAILY -> R.string.external_backup_daily
+        com.supernova.launcher.data.ExternalBackupInterval.EVERY_3_DAYS -> R.string.external_backup_every_3_days
+        com.supernova.launcher.data.ExternalBackupInterval.WEEKLY -> R.string.external_backup_weekly
     }
 }

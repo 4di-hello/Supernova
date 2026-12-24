@@ -99,6 +99,8 @@ class BackupRoundTripTest {
         searchContacts = true,
         searchShortcuts = false,
         searchFolders = false,
+        searchSettings = false,
+        searchSystemSettings = false,
         searchWindowMode = SearchWindowMode.WINDOW,
         searchAppsOneRow = true,
         searchContactCards = true,
@@ -141,6 +143,8 @@ class BackupRoundTripTest {
         feedBarButtons = "VOICE",
         drawerIsolateTabs = true,
         folderPrioritizeFirst = true,
+        folderPreviewInOrder = true,
+        iconSwipeIndicatorColor = "#FF4081",
         folderIconScale = 1.3f,
         folderMatchDesktop = true,
         folderShowName = false,
@@ -158,7 +162,16 @@ class BackupRoundTripTest {
         labsEnabled = true,
         labsShowComponent = true,
         labsExportPng = true,
-        labsBigGrid = true
+        labsBigGrid = true,
+        externalBackupInterval = ExternalBackupInterval.WEEKLY,
+        externalBackupKeep = 10,
+        activeFocusProfile = "work",
+        biometricLockHiddenApps = true,
+        biometricUnlockDesktop = true,
+        smartspaceEnabled = true,
+        smartspaceShowWeather = false,
+        smartspaceShowCalendar = false,
+        smartspaceShowMedia = false
     )
 
     // A pinned app shortcut with its own Edit: hidden label and a picked
@@ -204,7 +217,7 @@ class BackupRoundTripTest {
                 cellX = 0,
                 cellY = 0,
                 label = "Games",
-                swipeToOpen = true
+                swipeToOpen = true, locked = true
             ),
             LauncherItem(
                 id = "widget",
@@ -213,7 +226,7 @@ class BackupRoundTripTest {
                 spanY = 2,
                 appWidgetId = 42,
                 widgetProvider = "com.w/com.w.Provider",
-                widgetPadding = 12
+                widgetPadding = 12, stackId = "stk-1", stackIndex = 1, stackSchedule = "09:00-17:00"
             ),
             // A launcher-action item and an activity item exercise the new
             // intentUri/iconBase64 fields through the backup round-trip.
@@ -237,8 +250,15 @@ class BackupRoundTripTest {
                 iconBase64 = "AAAA"
             )
         ) + editedShortcut,
-        pageCount = 3,
-        defaultPage = 1
+        pageCount = 3, defaultPage = 1, appOverrides = sampleOverrides, focusProfiles = sampleFocusProfiles
+    )
+
+    private val sampleOverrides = mapOf(
+        "0/com.a/com.a.Main" to AppOverride(customLabel = "Alpha", searchTags = "bank, finance, money")
+    )
+
+    private val sampleFocusProfiles = listOf(
+        FocusProfile(id = "work", name = "Work", hiddenAppKeys = setOf("0/com.game/com.game.Main"), preferredPage = 1)
     )
 
     @Test

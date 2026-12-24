@@ -163,6 +163,7 @@ class LauncherActivity :
         private set
     private lateinit var search: SearchController
     private lateinit var feed: FeedController
+    private lateinit var smartspace: com.supernova.launcher.smartspace.SmartspaceController
     // Swipe-up drawer pull (a finger-tracking open): armed on a down
     // that may become a swipe-up, active once it does. See trackDrawerPull.
     private var drawerPullArmed = false
@@ -235,6 +236,8 @@ class LauncherActivity :
                 override fun showMainDockPage() =
                     this@LauncherActivity.showMainDockPage(Animations.scrollPages(viewModel.state.value.prefs))
                 override fun showDesktopPreviews() = desktopPreviews.show()
+                override fun openWallpapers() = showWallpaperSources()
+                override fun editHome() = editMode.enter()
                 override fun openFeed() = feed.open()
                 override fun openPrivateSpace(anchor: View?) = privateSpaceCard.open(anchor)
             }
@@ -486,9 +489,15 @@ class LauncherActivity :
     private val shortcutPlacer = com.supernova.launcher.ui.ShortcutPlacer(this) { viewModel }
 
     // An icon swipe waiting on an app's shortcut screen (the action picker's
-    // Shortcuts tab), and where its answer goes.
-    private class PendingSwipeShortcut(val itemId: String, val down: Boolean, val onPicked: (String?) -> Unit)
+    // Shortcuts tab), and where its answer goes (either a placed item or a drawer app default).
+    private class PendingSwipeShortcut(
+        val itemId: String?,
+        val appKey: String?,
+        val direction: com.supernova.launcher.gesture.SwipeDirection,
+        val onPicked: (String?) -> Unit
+    )
     private var pendingSwipeShortcut: PendingSwipeShortcut? = null
+    private var dockSwipeClaims = com.supernova.launcher.gesture.BoundDirections()
 
     private val createSwipeShortcutLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -504,7 +513,11 @@ class LauncherActivity :
                 is com.supernova.launcher.ui.CreatedShortcut.Pinned -> created.target
                 is com.supernova.launcher.ui.CreatedShortcut.Legacy -> created.intentUri
             }
-            viewModel.setSwipeAction(pending.itemId, target, created.label, pending.down)
+            if (pending.itemId != null) {
+                viewModel.setSwipeAction(pending.itemId, pending.direction, target, created.label)
+            } else if (pending.appKey != null) {
+                viewModel.setAppDefaultSwipe(pending.appKey, pending.direction, target, created.label)
+            }
             pending.onPicked(created.label)
         }
 
@@ -740,6 +753,9 @@ class LauncherActivity :
         setupDrawer()
         setupSearch()
         setupFeed()
+        smartspace = com.supernova.launcher.smartspace.SmartspaceController(
+            this, lifecycleScope, binding.smartspaceBanner
+        )
         setupDock()
         drag = LiveDragController(binding, viewModel, host = this, drops = workspaceDrops)
         setupEditMode()
@@ -1038,6 +1054,7 @@ class LauncherActivity :
 
     private fun redrawForNewDay() {
         iconsDrawnFor = java.time.LocalDate.now()
+        if (::smartspace.isInitialized) smartspace.refreshDate()
         // Only date icons change with the day. Without any, there is
         // nothing to redraw: this rebound every page on the morning's first
         // return home.
@@ -1096,6 +1113,11 @@ class LauncherActivity :
         MainStallWatch.start()
         startedSinceResume = true
         widgets.startListening()
+        if (::smartspace.isInitialized) smartspace.onStart()
+        // A backup or crash log shared from Settings an hour ago is done with.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runLogged("clear old shares") { com.supernova.launcher.data.ShareStaging.pruneStale(this@LauncherActivity) }
+        }
         val filter = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED)
@@ -1120,6 +1142,7 @@ class LauncherActivity :
         launchPrelude.clear()
         if (::drag.isInitialized) drag.cancel()
         if (!viewModel.state.value.prefs.dockRememberPosition) showMainDockPage(animate = false)
+        if (::smartspace.isInitialized) smartspace.onStop()
         widgets.stopListening()
         runCatching { unregisterReceiver(dateChangeReceiver) }
         MainStallWatch.stop()
@@ -1144,6 +1167,8 @@ class LauncherActivity :
         // while the launcher was away; its key skips it otherwise. Only once
         // the dock has been set up from the saved settings.
         if (appliedDockChrome != null) applyDockChrome(viewModel.state.value.prefs)
+        // After a crash, once: whether to send the report.
+        CrashReport.offerIfNew(this)
     }
 
     override fun onPause() {
@@ -1511,6 +1536,7 @@ class LauncherActivity :
     }
 
     private fun onDockTouchDown(ev: MotionEvent) {
+        dockSwipeClaims = com.supernova.launcher.gesture.BoundDirections()
         val prefs = viewModel.state.value.prefs
         val paged = prefs.dockEnabled && prefs.dockPages > 1 && binding.dockBar.isShown
         val inDock = paged && ev.y >= binding.dockBar.top && ev.y <= binding.dockBar.bottom
@@ -1567,10 +1593,15 @@ class LauncherActivity :
         override fun landed(page: Int) {
             if (viewModel.state.value.prefs.dockRememberPosition) viewModel.persistDockPage(page)
         }
+
+        override fun allowsHorizontal(dx: Float): Boolean =
+            !(dx < 0f && dockSwipeClaims.left) && !(dx > 0f && dockSwipeClaims.right)
     }
 
     private fun setupWorkspace() {
-        workspaceAdapter = WorkspacePagerAdapter(this)
+        workspaceAdapter = WorkspacePagerAdapter(this).apply {
+            activeWidgetStacks = viewModel::activeWidgetStacks
+        }
         binding.workspacePager.adapter = workspaceAdapter
         // Build the neighbour page before the fling starts instead of during
         // it, and stop the default cross-fade on page rebinds.
@@ -1861,7 +1892,10 @@ class LauncherActivity :
     // refreshes the still-open feed so the card upgrades in place.
     private val requestFeedCalendarPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted && ::feed.isInitialized) feed.refreshSources()
+            if (granted) {
+                if (::feed.isInitialized) feed.refreshSources()
+                if (::smartspace.isInitialized) smartspace.refreshCalendar()
+            }
         }
 
     private val requestFeedContactsPermission =
@@ -2121,6 +2155,18 @@ class LauncherActivity :
                     // the settle animation's frames alone.
                     val last = lastRenderedState
                     lastRenderedState = state
+                    if (last != null && last.prefs.activeFocusProfile != state.prefs.activeFocusProfile) {
+                        val activeProfile = com.supernova.launcher.data.FocusProfiles.active(
+                            state.model.focusProfiles, state.prefs.activeFocusProfile
+                        )
+                        com.supernova.launcher.data.FocusProfiles.resolvedPreferredPage(
+                            activeProfile, state.model.pageCount
+                        )?.let { page ->
+                            binding.workspacePager.setCurrentItem(
+                                workspaceAdapter.centerPosition(page), Animations.scrollPages(state.prefs)
+                            )
+                        }
+                    }
                     if (last != null && state.onlyPageMovedFrom(last)) return@collect
                     // Disable-animations forces the NONE transformer path.
                     applyScrollEffect(
@@ -2480,7 +2526,7 @@ class LauncherActivity :
         val items = viewModel.dockItems().joinToString(";") { item ->
             "${item.id}:${item.rank}:${item.label}:${item.hideLabel}:${item.packageName}/${item.className}" +
                 // The swipes decide the icon's touch handling and its mark.
-                ":${item.swipeAction}:${item.swipeActionDown}:${item.swipeToOpen}" +
+                ":${com.supernova.launcher.gesture.IconSwipe.signature(item, state.model.appOverrides)}" +
                 PausedIcon.mark(state, item) +
                 FolderIconDrawable.customIconKey(item) +
                 // A folder's icon is drawn from its members, which are not
@@ -2683,6 +2729,24 @@ class LauncherActivity :
         applyDockChrome(viewModel.state.value.prefs)
     }
 
+    private fun applySmartspaceChrome(prefs: LauncherPrefs, topOffset: Int): Int {
+        if (::smartspace.isInitialized) smartspace.sync(prefs)
+        if (!prefs.smartspaceEnabled) {
+            binding.smartspaceBanner.visibility = View.GONE
+            return 0
+        }
+        binding.smartspaceBanner.visibility = View.VISIBLE
+        binding.smartspaceBanner.applyTextColor(
+            LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
+        )
+        binding.smartspaceBanner.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = topOffset
+            leftMargin = systemInsets.left + dp(SIDE_BY_SIDE_GAP_DP)
+            rightMargin = systemInsets.right + dp(SIDE_BY_SIDE_GAP_DP)
+        }
+        return dp(SMARTSPACE_RESERVE_DP)
+    }
+
     private fun applyDockChrome(prefs: LauncherPrefs) {
         val key = listOf(
             prefs.dockEnabled, prefs.dockBgStyle, prefs.dockBgOpacity, prefs.dockBgRadius, prefs.dockBgBlur,
@@ -2697,6 +2761,8 @@ class LauncherActivity :
             prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
             swipeArrowWanted(prefs), prefs.labelColor,
             prefs.pageIndicatorStyle != IndicatorStyle.NONE, prefs.desktopPaddingV,
+            prefs.smartspaceEnabled, prefs.smartspaceShowWeather, prefs.smartspaceShowCalendar,
+            prefs.smartspaceShowMedia,
             systemInsets, dockHeightPx, isLandscape,
             // The corners a behind-nav dock takes, and the icons it keeps clear of them.
             screenCorners, dockIconBoxPx(prefs)
@@ -2876,7 +2942,8 @@ class LauncherActivity :
         }
         val pagerParams = binding.workspacePager.layoutParams as ViewGroup.MarginLayoutParams
         pagerParams.bottomMargin = chrome.pagerBottom
-        pagerParams.topMargin = topBar?.pagerTop ?: systemInsets.top
+        val topOffset = topBar?.pagerTop ?: systemInsets.top
+        pagerParams.topMargin = topOffset + applySmartspaceChrome(prefs, topOffset)
         pagerParams.leftMargin = systemInsets.left
         pagerParams.rightMargin = systemInsets.right
         binding.workspacePager.layoutParams = pagerParams
@@ -3004,35 +3071,30 @@ class LauncherActivity :
     }
 
     @SuppressLint("WrongConstant", "PrivateApi")
+    // The status bar service reached by reflection, where the platform still
+    // lets it; where it doesn't (a hidden API a later Android closes), the
+    // accessibility service's own notifications action, if it is on.
     private fun expandNotificationShade() {
-        val statusBarService = getSystemService("statusbar") ?: return
-        val statusBarManagerClass = runCatching {
-            Class.forName("android.app.StatusBarManager")
-        }.getOrElse { error ->
-            Log.w("Supernova", "Unable to resolve StatusBarManager", error)
-            return
-        }
+        if (!expandNotificationShadeViaStatusBar()) SupernovaAccessibilityService.showNotifications()
+    }
 
-        val candidateMethods = listOf("expandNotificationsPanel", "expand")
-        var lastError: Throwable? = null
-
-        for (methodName in candidateMethods) {
-            val method = runCatching {
-                statusBarManagerClass.getMethod(methodName)
-            }.getOrNull() ?: runCatching {
-                statusBarManagerClass.getDeclaredMethod(methodName).apply { isAccessible = true }
-            }.getOrNull()
-
-            if (method != null) {
-                val result = runCatching { method.invoke(statusBarService) }
-                if (result.isSuccess) {
-                    return
-                }
-                lastError = result.exceptionOrNull()
+    private fun expandNotificationShadeViaStatusBar(): Boolean {
+        val service = getSystemService("statusbar")
+        val managerClass = runCatching { Class.forName("android.app.StatusBarManager") }
+            .onFailure { Log.w("Supernova", "Unable to resolve StatusBarManager", it) }.getOrNull()
+        val expanded = if (service == null || managerClass == null) {
+            null
+        } else {
+            listOf("expandNotificationsPanel", "expand").firstNotNullOfOrNull { name ->
+                val method = runCatching { managerClass.getMethod(name) }.getOrNull()
+                    ?: runCatching { managerClass.getDeclaredMethod(name).apply { isAccessible = true } }.getOrNull()
+                method?.let { runCatching { it.invoke(service) } }?.takeIf { it.isSuccess }
             }
         }
-
-        Log.w("Supernova", "Unable to expand notification shade from launcher", lastError)
+        if (expanded == null && service != null && managerClass != null) {
+            Log.w("Supernova", "Unable to expand notification shade from launcher")
+        }
+        return expanded != null
     }
 
     private fun hideDrawer(instant: Boolean = false) {
@@ -3484,15 +3546,15 @@ class LauncherActivity :
             .show()
     }
 
-    // Fires an arbitrary intent stored on an item (an activity chosen from the
-    // picker, or a legacy created shortcut). Reuses the app-launch reveal.
+    // Fires an intent stored on an item (an activity chosen from the picker,
+    // or a legacy created shortcut), as StoredIntents allows it. Reuses the
+    // app-launch reveal.
     private fun launchIntentUri(uri: String, anchor: View?) {
-        val intent = runLogged("read intent item") { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME) }.getOrNull()
+        val intent = com.supernova.launcher.data.StoredIntents.launchable(this, uri)
         if (intent == null) {
             Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
             return
         }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // A Direct dial shortcut places the call itself, which needs the
         // phone permission; ask once, then call (or dial, when refused).
         if (intent.action == Intent.ACTION_CALL &&
@@ -3558,11 +3620,28 @@ class LauncherActivity :
         }
     }
 
+    // Hands the app to the system's uninstall dialog, which asks for the
+    // confirmation; a system app only explains why it cannot go.
+    private fun addUninstallRow(menu: SupernovaPopupMenu, app: LaunchableApp) {
+        val catalog = viewModel.appCatalog()
+        val system = SystemApps.isSystem(this, app.packageName, catalog.userForSerial(app.userSerial)) == true
+        menu.addRow(
+            getString(R.string.uninstall), R.drawable.ic_menu_uninstall, MenuPlace.REMOVE, dimmed = system
+        ) {
+            if (system) {
+                Toast.makeText(this, R.string.uninstall_system_app, Toast.LENGTH_SHORT).show()
+            } else {
+                startActivity(catalog.uninstallIntent(app.packageName, app.userSerial))
+            }
+        }
+    }
+
     // The configurable extra rows (popupItemsHome/popupItemsDrawer). HIDE is
     // added by the drawer menu itself so it keeps its historical position.
     private fun addExtraRows(menu: SupernovaPopupMenu, extras: Set<PopupExtraRow>, app: LaunchableApp) {
         // Opens the app's page in the store that installed it, or a
         // market:// page any store can take, so the row names no store.
+        if (PopupExtraRow.UNINSTALL in extras) addUninstallRow(menu, app)
         if (PopupExtraRow.PLAY_STORE in extras) {
             menu.addRow(getString(R.string.popup_row_store), R.drawable.ic_menu_store) {
                 openPlayStore(app.packageName)
@@ -3707,22 +3786,10 @@ class LauncherActivity :
         menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info, MenuPlace.APP_INFO) {
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
         }
-        if (PopupExtraRow.UNINSTALL in extras) {
-            val catalog = viewModel.appCatalog()
-            val system = SystemApps.isSystem(this, app.packageName, catalog.userForSerial(app.userSerial)) == true
-            menu.addRow(
-                getString(R.string.uninstall), R.drawable.ic_menu_uninstall, MenuPlace.REMOVE, dimmed = system
-            ) {
-                if (system) {
-                    Toast.makeText(this, R.string.uninstall_system_app, Toast.LENGTH_SHORT).show()
-                } else {
-                    startActivity(catalog.uninstallIntent(app.packageName, app.userSerial))
-                }
-            }
-        }
+        if (PopupExtraRow.UNINSTALL in extras) addUninstallRow(menu, app)
         menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
             source?.dismiss()
-            AppEditSheet.show(this, lifecycleScope, viewModel, app, ::pickPhoto, fromDrawer = true)
+            openDrawerAppEdit(app)
         }
         addDrawerGroupsRow(menu, extras, app)
         // A hidden app only gets here through search or Show hidden apps,
@@ -3746,7 +3813,7 @@ class LauncherActivity :
                     .show()
             }
         }
-        addExtraRows(menu, extras, app)
+        addExtraRows(menu, extras - PopupExtraRow.UNINSTALL, app)
 
         // A tapped shortcut opens, as from a home icon's menu (#452: it used
         // to be put on the home screen); held, it drags out onto the home
@@ -3918,12 +3985,21 @@ class LauncherActivity :
                 menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
                     FolderEditSheet.show(
                         this, lifecycleScope, viewModel, item, ::pickPhoto,
-                        onEditSwipe = { down, onPicked -> showSwipeActionPicker(item, down) { onPicked(it) } }
+                        onEditSwipe = { dir, onPicked -> showSwipeActionPicker(item, dir) { onPicked(it) } }
                     )
                 }
                 addExportPngRow(menu, anchor, item.label)
             }
             ItemType.WIDGET -> {
+                com.supernova.launcher.ui.WidgetStackMenus.addRows(
+                    context = this,
+                    menu = menu,
+                    item = item,
+                    locked = locked,
+                    viewModel = viewModel,
+                    labelOf = { w -> w.appWidgetId?.let(widgets::label) ?: w.label.ifEmpty { w.id } },
+                    onCycled = { workspaceAdapter.invalidateAll() }
+                )
                 if (!locked) {
                     menu.addRow(getString(R.string.widget_resize), R.drawable.ic_menu_resize) {
                         widgets.showResizeFrame(item, anchor)
@@ -4016,6 +4092,13 @@ class LauncherActivity :
                         ) { launchShortcut(pkg, shortcut.id, item.userSerial) }
                     }
                 }
+                // Android hands an app's shortcuts to the default home app
+                // only; under another one this menu can't list them.
+                if (item.itemType == ItemType.APP && HomeRole.isNeeded(this)) {
+                    menu.addRow(getString(R.string.popup_shortcuts_need_home), R.drawable.ic_action_home) {
+                        HomeRole.requestIntent(this)?.let(requestHomeRoleLauncher::launch)
+                    }
+                }
             }
         }
 
@@ -4050,7 +4133,7 @@ class LauncherActivity :
         if (com.supernova.launcher.gesture.ActionShortcut.decode(item.intentUri) != null) {
             com.supernova.launcher.ui.FolderEditSheet.show(
                 this, lifecycleScope, viewModel, item, ::pickPhoto,
-                onEditSwipe = { down, onPicked -> showSwipeActionPicker(item, down) { onPicked(it) } }
+                onEditSwipe = { dir, onPicked -> showSwipeActionPicker(item, dir) { onPicked(it) } }
             )
         } else {
             showAppEditSheet(item, allowSwipe)
@@ -4083,12 +4166,17 @@ class LauncherActivity :
         AppEditSheet.show(
             this, lifecycleScope, viewModel, app, ::pickPhoto, shortcut = shortcut, placed = placed,
             // Read live so a re-open (or a just-committed pick) shows the
-            // current binding, not the snapshot captured when the menu opened.
-            swipeLabels = { down ->
-                val live = viewModel.state.value.model.items.firstOrNull { it.id == item.id }
-                if (down) live?.swipeLabelDown else live?.swipeLabel
+            // current binding, including inherited app-wide defaults.
+            swipeLabels = { dir ->
+                val state = viewModel.state.value
+                val live = state.model.items.firstOrNull { it.id == item.id } ?: item
+                val bound = com.supernova.launcher.gesture.IconSwipe.resolve(live, dir, state.model.appOverrides)
+                bound?.let {
+                    val label = it.label ?: it.action
+                    if (it.fromAppDefault) getString(R.string.swipe_inherited, label) else label
+                }
             },
-            onEditSwipe = { down, onPicked -> showSwipeActionPicker(item, down) { onPicked(it) } }
+            onEditSwipe = { dir, onPicked -> showSwipeActionPicker(item, dir) { onPicked(it) } }
         )
     }
 
@@ -4430,56 +4518,116 @@ class LauncherActivity :
     // page included), any app or one of its shortcuts, or an app's shortcut
     // screen. Targets are stored as LaunchTarget strings, action uris
     // (ActionShortcut) or intent URIs (CreatedShortcuts).
-    private fun showSwipeActionPicker(item: LauncherItem, down: Boolean, onPicked: (String?) -> Unit = {}) {
+    private fun swipePickerTitle(direction: com.supernova.launcher.gesture.SwipeDirection): String = getString(
+        when (direction) {
+            com.supernova.launcher.gesture.SwipeDirection.UP -> R.string.set_swipe_up_action
+            com.supernova.launcher.gesture.SwipeDirection.DOWN -> R.string.set_swipe_down_action
+            com.supernova.launcher.gesture.SwipeDirection.LEFT -> R.string.set_swipe_left_action
+            com.supernova.launcher.gesture.SwipeDirection.RIGHT -> R.string.set_swipe_right_action
+        }
+    )
+
+    private fun showSwipeActionPicker(
+        item: LauncherItem,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
+        onPicked: (String?) -> Unit = {}
+    ) {
         val actions = buildList {
-            // A folder's own swipes can open one of its apps by position,
-            // listed first, right under Nothing, as the reference does.
             if (item.itemType == ItemType.FOLDER) add(GestureAction.LAUNCH_FOLDER_ITEM)
             addAll(com.supernova.launcher.gesture.ActionShortcut.homeChoices)
         }
-        com.supernova.launcher.ui.ActionPickerSheet.show(
-            this,
-            viewModel,
-            getString(if (down) R.string.set_swipe_down_action else R.string.set_swipe_up_action),
-            actions
-        ) { pick ->
-            fun save(target: String?, label: String?) {
-                viewModel.setSwipeAction(item.id, target, label, down)
-                onPicked(label)
+        openSwipePicker(
+            title = swipePickerTitle(direction),
+            actions = actions,
+            preferredApp = item.toLaunchableApp(),
+            pending = { PendingSwipeShortcut(item.id, null, direction, onPicked) }
+        ) { target, label ->
+            viewModel.setSwipeAction(item.id, direction, target, label)
+            onPicked(label)
+        }
+    }
+
+    private fun openDrawerAppEdit(app: LaunchableApp) {
+        AppEditSheet.show(
+            this, lifecycleScope, viewModel, app, ::pickPhoto,
+            swipeLabels = { dir ->
+                val ov = viewModel.overrideFor(app)
+                com.supernova.launcher.gesture.IconSwipe.appDefaultSwipe(ov, dir)?.let { it.label ?: it.action }
+            },
+            onEditSwipe = { dir, onPicked -> showAppDefaultSwipePicker(app, dir, onPicked) },
+            fromDrawer = true
+        )
+    }
+
+    private fun showAppDefaultSwipePicker(
+        app: LaunchableApp,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
+        onPicked: (String?) -> Unit = {}
+    ) {
+        val key = "${app.userSerial}/${app.packageName}/${app.className}"
+        openSwipePicker(
+            title = swipePickerTitle(direction),
+            actions = com.supernova.launcher.gesture.ActionShortcut.homeChoices,
+            preferredApp = app,
+            pending = { PendingSwipeShortcut(null, key, direction, onPicked) }
+        ) { target, label ->
+            viewModel.setAppDefaultSwipe(app, direction, target, label)
+            onPicked(label)
+        }
+    }
+
+    private fun openSwipePicker(
+        title: String,
+        actions: List<GestureAction>,
+        preferredApp: LaunchableApp?,
+        pending: () -> PendingSwipeShortcut,
+        save: (target: String?, label: String?) -> Unit
+    ) {
+        com.supernova.launcher.ui.ActionPickerSheet.show(this, viewModel, title, actions, preferredApp) { pick ->
+            applySwipePick(pick, pending, save)
+        }
+    }
+
+    private fun applySwipePick(
+        pick: com.supernova.launcher.ui.ActionPick,
+        pending: () -> PendingSwipeShortcut,
+        save: (target: String?, label: String?) -> Unit
+    ) {
+        when (pick) {
+            com.supernova.launcher.ui.ActionPick.None -> save(null, null)
+            is com.supernova.launcher.ui.ActionPick.Action ->
+                save(com.supernova.launcher.gesture.ActionShortcut.encode(pick.action), pick.label)
+            is com.supernova.launcher.ui.ActionPick.FolderItem -> save(
+                com.supernova.launcher.gesture.ActionShortcut.encode(
+                    GestureAction.LAUNCH_FOLDER_ITEM, pick.index.toString()
+                ),
+                pick.label
+            )
+            is com.supernova.launcher.ui.ActionPick.Page -> save(
+                com.supernova.launcher.gesture.ActionShortcut.encode(
+                    GestureAction.JUMP_TO_PAGE, pick.index.toString()
+                ),
+                pick.label
+            )
+            is com.supernova.launcher.ui.ActionPick.App -> {
+                val component = ComponentName(pick.app.packageName, pick.app.className).flattenToString()
+                save("$component@${pick.app.userSerial}", pick.app.label)
             }
-            when (pick) {
-                com.supernova.launcher.ui.ActionPick.None -> save(null, null)
-                is com.supernova.launcher.ui.ActionPick.Action ->
-                    save(com.supernova.launcher.gesture.ActionShortcut.encode(pick.action), pick.label)
-                is com.supernova.launcher.ui.ActionPick.FolderItem ->
-                    save(
-                        com.supernova.launcher.gesture.ActionShortcut.encode(
-                            GestureAction.LAUNCH_FOLDER_ITEM, pick.index.toString()
-                        ),
-                        pick.label
-                    )
-                is com.supernova.launcher.ui.ActionPick.Page -> {
-                    val page = pick.index.toString()
-                    val target = com.supernova.launcher.gesture.ActionShortcut.encode(GestureAction.JUMP_TO_PAGE, page)
-                    save(target, pick.label)
-                }
-                // With the app's profile: a swipe can open a work app from a
-                // personal icon, and used to open its personal copy.
-                is com.supernova.launcher.ui.ActionPick.App -> {
-                    val component = ComponentName(pick.app.packageName, pick.app.className).flattenToString()
-                    save("$component@${pick.app.userSerial}", pick.app.label)
-                }
-                is com.supernova.launcher.ui.ActionPick.Shortcut ->
-                    save("${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}", pick.label)
-                // Launched as a shortcut screen's intent is (launchSwipeAction).
-                is com.supernova.launcher.ui.ActionPick.Activity -> save(pick.intentUri, pick.label)
-                is com.supernova.launcher.ui.ActionPick.Legacy -> {
-                    pendingSwipeShortcut = PendingSwipeShortcut(item.id, down, onPicked)
-                    val create = Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(pick.component)
-                    runLogged("open shortcut creator") { createSwipeShortcutLauncher.launch(create) }.onFailure {
-                        pendingSwipeShortcut = null
-                        Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
-                    }
+            is com.supernova.launcher.ui.ActionPick.Shortcut -> {
+                // The view model pins the shortcut when it saves the target.
+                save("${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}", pick.label)
+            }
+            is com.supernova.launcher.ui.ActionPick.Activity -> save(pick.intentUri, pick.label)
+            is com.supernova.launcher.ui.ActionPick.TaskerTask -> save(
+                com.supernova.launcher.gesture.ActionShortcut.encode(GestureAction.RUN_TASKER_TASK, pick.name),
+                pick.label
+            )
+            is com.supernova.launcher.ui.ActionPick.Legacy -> {
+                pendingSwipeShortcut = pending()
+                val create = Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(pick.component)
+                runLogged("open shortcut creator") { createSwipeShortcutLauncher.launch(create) }.onFailure {
+                    pendingSwipeShortcut = null
+                    Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -4566,7 +4714,7 @@ class LauncherActivity :
         if (member.itemType == ItemType.FOLDER) {
             FolderEditSheet.show(
                 this, lifecycleScope, viewModel, member, ::pickPhoto,
-                onEditSwipe = { down, onPicked -> showSwipeActionPicker(member, down) { onPicked(it) } }
+                onEditSwipe = { dir, onPicked -> showSwipeActionPicker(member, dir) { onPicked(it) } }
             )
         } else {
             showItemEditSheet(member, allowSwipe)
@@ -4647,7 +4795,18 @@ class LauncherActivity :
     private fun onFolderTouched(folder: LauncherItem, down: Boolean) =
         folderPopup.onFolderTouched(if (down) viewModel.folderMembers(folder.id).size else 0, down)
 
+    private fun gateLockedFolder(folder: LauncherItem, onAllowed: () -> Unit): Boolean =
+        com.supernova.launcher.security.BiometricGate.intercept(
+            context = this,
+            title = shownFolderName(folder.label),
+            subtitle = getString(R.string.biometric_folder_subtitle),
+            scopeKey = "folder:${folder.id}",
+            required = folder.locked,
+            onAllowed = onAllowed
+        )
+
     private fun showFolderPopup(anchor: View, folder: LauncherItem) {
+        if (gateLockedFolder(folder) { showFolderPopup(anchor, folder) }) return
         var folderAdapter: FolderMemberAdapter? = null
         var popup: android.widget.PopupWindow? = null
         // Moving an app inside the card, before it is taken out past the
@@ -4694,6 +4853,7 @@ class LauncherActivity :
             }
         )
         drawFolderTiles(adapter)
+        adapter.appOverrides = { viewModel.state.value.model.appOverrides }
         adapter.onFolderTouched = ::onFolderTouched
         // Swipes work in the open folder too, as on the home screen: an
         // app's, and a folder inside's from its Edit sheet. A swipe-to-open
@@ -4810,6 +4970,7 @@ class LauncherActivity :
     // members move out to a free workspace cell (or are removed when no page
     // has room).
     private fun showFolderChecklist(folder: LauncherItem) {
+        if (gateLockedFolder(folder) { showFolderChecklist(folder) }) return
         val apps = viewModel.visibleApps()
         if (apps.isEmpty()) return
         fun keyOf(pkg: String?, cls: String?, serial: Long) = "$serial/$pkg/$cls"
@@ -5354,15 +5515,20 @@ class LauncherActivity :
         // A bound icon swipe is invisible otherwise; the mark rides as the
         // icon's foreground so it costs no layout and can't move the label.
         // A swipe-to-open folder has a swipe too.
-        iconBinding.icon.foreground =
-            if (prefs.iconSwipeIndicator && (item.swipeAction != null || item.swipeActionDown != null || item.swipeToOpen)) {
-                com.supernova.launcher.ui.SwipeIndicatorDrawable(
-                    resources.displayMetrics.density,
-                    LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
-                )
-            } else {
-                null
-            }
+        val boundSwipes = com.supernova.launcher.gesture.IconSwipe.boundDirections(
+            item, viewModel.state.value.model.appOverrides
+        )
+        iconBinding.icon.foreground = if (prefs.iconSwipeIndicator && boundSwipes.any) {
+            com.supernova.launcher.ui.SwipeIndicatorDrawable(
+                resources.displayMetrics.density,
+                com.supernova.launcher.ui.SwipeIndicatorDrawable.color(
+                    prefs, LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper)), this
+                ),
+                boundSwipes
+            )
+        } else {
+            null
+        }
 
         val swipeToOpen = item.itemType == ItemType.FOLDER && item.swipeToOpen
         iconBinding.root.setOnClickListener {
@@ -5481,45 +5647,44 @@ class LauncherActivity :
         openFolder: ((LauncherItem) -> Unit)? = null,
         inFolder: (() -> Unit)? = null
     ) {
-        // A swipe-to-open folder's swipe up is its own: it opens the folder,
-        // whatever swipe-up action it still holds.
         val opensOnSwipe = item.itemType == ItemType.FOLDER && item.swipeToOpen
-        val claimsUp = opensOnSwipe || item.swipeAction != null
-        val claimsDown = item.swipeActionDown != null
-        if (!claimsUp && !claimsDown) return
+        val bound = com.supernova.launcher.gesture.IconSwipe.boundDirections(
+            item, viewModel.state.value.model.appOverrides
+        )
+        if (!bound.any) return
         var startY = 0f
         var startX = 0f
-        // The swipe ran: the rest of the stream is the icon's, so the lift
-        // can't also tap it.
         var swiped = false
-        val hold = inFolder?.let { FolderTileSwipeHold(view, claimsUp, claimsDown) }
+        val hold = if (inFolder != null || bound.sideways) {
+            FolderTileSwipeHold(view, bound.up, bound.down, bound.left, bound.right)
+        } else {
+            null
+        }
         view.setOnTouchListener { v, event ->
-            // In an open folder the grid is held off until the finger has
-            // gone one way.
             hold?.onTouch(v, event)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startY = event.rawY
                     startX = event.rawX
                     swiped = false
-                    // An open folder's window never feeds the home detector
-                    // or the drawer pull.
-                    if (hold == null) claimHomeSwipe(claimsUp, claimsDown)
+                    if (inFolder == null) claimHomeSwipe(item, bound)
                 }
-                // Decided as the finger crosses the home swipe's distance,
-                // not on the lift: waiting for the lift needed twice that
-                // distance, and a short flick still inside the icon read
-                // as a tap, a slow one as a long-press.
-                // The lift too, for a flick whose last move fell just short.
                 MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (!swiped) {
-                    val up = iconSwipeAt(event.rawX - startX, startY - event.rawY, claimsUp, claimsDown)
-                    if (up != null) {
+                    val dir = com.supernova.launcher.gesture.IconSwipe.classify(
+                        event.rawX - startX,
+                        event.rawY - startY,
+                        gestureDetector.minSwipeDistance.toFloat(),
+                        bound
+                    )
+                    if (dir != null) {
                         swiped = true
-                        if (up && opensOnSwipe && openFolder != null) {
+                        if (dir == com.supernova.launcher.gesture.SwipeDirection.UP &&
+                            opensOnSwipe && openFolder != null
+                        ) {
                             cancelIconPress(v, event)
-                            nudgeIcon(v, up = true, atRest = true) { openFolder(item) }
+                            nudgeIcon(v, dir, atRest = true) { openFolder(item) }
                         } else {
-                            runIconSwipe(v, event, item, up, inFolder)
+                            runIconSwipe(v, event, item, dir, inFolder)
                         }
                     }
                 }
@@ -5528,30 +5693,10 @@ class LauncherActivity :
         }
     }
 
-    // The lift's swipe on an icon: true up, false down, null for neither.
-    // dy is the finger's rise.
-    // The home swipes' own distance (HomeGestureDetector.minSwipeDistance).
-    private fun iconSwipeAt(dx: Float, dy: Float, claimsUp: Boolean, claimsDown: Boolean): Boolean? {
-        val min = gestureDetector.minSwipeDistance
-        return when {
-            claimsUp && dy >= min && dy > abs(dx) -> true
-            claimsDown && -dy >= min && -dy > abs(dx) -> false
-            else -> null
-        }
-    }
-
-    private fun claimHomeSwipe(claimsUp: Boolean, claimsDown: Boolean) {
-        // Both the icon's listener and the home detector decide on the same
-        // lift, so the icon claims the directions it binds - otherwise one
-        // swipe ran the icon's action AND the home binding. dispatchTouchEvent
-        // feeds the detector before the press reaches the icon, so this lands
-        // after the detector has cleared the flags for this gesture.
-        gestureDetector.suppressSwipe(up = claimsUp, down = claimsDown)
-        // The drawer pull arms on the same down, before the press reaches the
-        // icon, and takes the stream once the finger rises past the slop:
-        // every icon's swipe up went to the drawer while a swipe up opens it.
-        // The icon takes it back.
-        if (claimsUp) drawerPullArmed = false
+    private fun claimHomeSwipe(item: LauncherItem, bound: com.supernova.launcher.gesture.BoundDirections) {
+        gestureDetector.suppressSwipe(up = bound.up, down = bound.down, left = bound.left, right = bound.right)
+        if (bound.up) drawerPullArmed = false
+        if (item.container == ContainerType.DOCK) dockSwipeClaims = bound
     }
 
     // The rest of the stream never reaches the icon's own handler, so its
@@ -5569,34 +5714,36 @@ class LauncherActivity :
         v: View,
         event: MotionEvent,
         item: LauncherItem,
-        up: Boolean,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
         inFolder: (() -> Unit)?
     ) {
         val opensOnSwipe = item.itemType == ItemType.FOLDER && item.swipeToOpen
+        val upOpen = direction == com.supernova.launcher.gesture.SwipeDirection.UP && opensOnSwipe
         cancelIconPress(v, event)
-        // A folder's own position action is resolved against the swiped icon,
-        // its item opening out of it unless the icon sat in a folder card that
-        // has just closed.
+        val resolved = com.supernova.launcher.gesture.IconSwipe.resolve(
+            item, direction, viewModel.state.value.model.appOverrides
+        )
         val folderItem = com.supernova.launcher.gesture.ActionShortcut
-            .decode(if (up) item.swipeAction else item.swipeActionDown)
+            .decode(resolved?.action)
             ?.takeIf { it.action == GestureAction.LAUNCH_FOLDER_ITEM && item.itemType == ItemType.FOLDER }
-        nudgeIcon(v, up, atRest = up && opensOnSwipe) {
+        nudgeIcon(v, direction, atRest = upOpen) {
             inFolder?.invoke()
             when {
-                up && opensOnSwipe -> showFolderPopup(v, item)
+                upOpen -> showFolderPopup(v, item)
                 folderItem != null ->
                     launchFolderItem(item, folderItem.payload?.toIntOrNull() ?: 0, v.takeIf { inFolder == null })
-                up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel)
-                else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown)
+                resolved != null -> launchSwipeAction(item, resolved.action, resolved.label)
             }
         }
     }
 
-    // The swiped icon moves the way the finger went and the action runs as
-    // it gets there (#455), as the reference launcher plays it.
-    private fun nudgeIcon(v: View, up: Boolean, atRest: Boolean = false, action: () -> Unit) {
-        com.supernova.launcher.ui.IconSwipeNudge.play(v, up, viewModel.state.value.prefs, atRest) {
-            // The launcher may have moved on while the icon nudged.
+    private fun nudgeIcon(
+        v: View,
+        direction: com.supernova.launcher.gesture.SwipeDirection,
+        atRest: Boolean = false,
+        action: () -> Unit
+    ) {
+        com.supernova.launcher.ui.IconSwipeNudge.play(v, direction, viewModel.state.value.prefs, atRest) {
             if (!isFinishing && !isDestroyed) action()
         }
     }
@@ -5610,6 +5757,7 @@ class LauncherActivity :
     // A folder's own swipe: the app at [index] in the order the folder shows.
     // A position it no longer has opens the folder, as the tap above does.
     private fun launchFolderItem(folder: LauncherItem, index: Int, anchor: View?) {
+        if (gateLockedFolder(folder) { launchFolderItem(folder, index, anchor) }) return
         val member = viewModel.folderMembers(folder.id).getOrNull(index)
         if (member == null) {
             showFolderPopup(anchor ?: binding.root, folder)
@@ -5992,5 +6140,6 @@ class LauncherActivity :
         private const val DOCK_SLOT_TIGHT_EXTRA_DP = 8
 
         private const val WALLPAPER_ZOOM_MS = 250L
+        private const val SMARTSPACE_RESERVE_DP = 60
     }
 }

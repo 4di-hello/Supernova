@@ -22,26 +22,28 @@ object ActivityCatalog {
     // they come one package at a time.
     fun load(pm: PackageManager): List<ActivityApp> {
         val packages = runCatching { pm.getInstalledPackages(0) }.getOrDefault(emptyList())
-        val apps = packages.mapNotNull { info ->
-            val activities = runCatching {
-                pm.getPackageInfo(info.packageName, PackageManager.GET_ACTIVITIES).activities
-            }.getOrNull().orEmpty().filter(::offered)
-            if (activities.isEmpty()) return@mapNotNull null
-            val choices = activities.map { activity ->
-                ActivityChoice(
-                    className = activity.name,
-                    label = runCatching { activity.loadLabel(pm).toString() }.getOrDefault(activity.name),
-                    hasOwnIcon = activity.icon != 0
-                )
-            }
-            ActivityApp(
-                packageName = info.packageName,
-                label = info.applicationInfo?.let { app -> runCatching { app.loadLabel(pm).toString() }.getOrNull() }
-                    ?: info.packageName,
-                activities = LabelOrder.sorted(choices) { it.label }
+        return LabelOrder.sorted(packages.mapNotNull { info -> of(pm, info.packageName) }) { it.label }
+    }
+
+    // One package's, or null when it lets other apps start none.
+    fun of(pm: PackageManager, packageName: String): ActivityApp? {
+        val info = runCatching { pm.getPackageInfo(packageName, PackageManager.GET_ACTIVITIES) }.getOrNull()
+        val activities = info?.activities.orEmpty().filter(::offered)
+        val choices = activities.map { activity ->
+            ActivityChoice(
+                className = activity.name,
+                label = runCatching { activity.loadLabel(pm).toString() }.getOrDefault(activity.name),
+                hasOwnIcon = activity.icon != 0
             )
         }
-        return LabelOrder.sorted(apps) { it.label }
+        return info?.takeIf { choices.isNotEmpty() }?.let {
+            ActivityApp(
+                packageName = packageName,
+                label = it.applicationInfo?.let { app -> runCatching { app.loadLabel(pm).toString() }.getOrNull() }
+                    ?: packageName,
+                activities = LabelOrder.sorted(choices) { choice -> choice.label }
+            )
+        }
     }
 
     // Only what another app may start: an activity that isn't exported

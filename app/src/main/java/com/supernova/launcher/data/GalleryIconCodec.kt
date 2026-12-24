@@ -69,8 +69,9 @@ object GalleryIconCodec {
         (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { bmp ->
             return bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, false)
         }
-        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: ICON_SIZE
-        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: ICON_SIZE
+        // Drawn no bigger than the crop needs: an app's drawable can claim
+        // any size, and a huge one ran the launcher out of memory.
+        val (w, h) = OutsidePictures.drawnSize(drawable.intrinsicWidth, drawable.intrinsicHeight)
         return runLogged("encode picture") {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
@@ -80,9 +81,11 @@ object GalleryIconCodec {
         }.getOrNull()
     }
 
+    // A stored picture back as a bitmap. It may have come in from a backup
+    // file, so it is read like any picture from outside.
     fun decode(base64: String): Bitmap? = runLogged("decode stored picture") {
-        val bytes = Base64.decode(base64, Base64.DEFAULT)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        if (base64.length > OutsidePictures.MAX_BASE64_CHARS) return@runLogged null
+        OutsidePictures.decode(Base64.decode(base64, Base64.DEFAULT))
     }.getOrNull()
 
     private fun encodeAt(source: Bitmap, size: Int): String {

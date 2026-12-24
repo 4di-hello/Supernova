@@ -300,6 +300,7 @@
     <string name="swipe_none">Nothing</string>
     <string name="swipe_up_title">Swipe up</string>
     <string name="swipe_down_title">Swipe down</string>
+    <string name="icon_swipe_unnamed">Set</string>
     <string name="swipe_to_open_folder">Swipe to open folder</string>
     <string name="swipe_to_open_folder_summary">Tap opens the first app, swipe up opens the folder</string>
     <string name="open_folder">Open folder</string>
@@ -335,6 +336,11 @@
     <string name="folder_glass_blur">Background blur</string>
     <string name="folder_glass_blur_note">Blurs the wallpaper and icons behind the window</string>
     <string name="icon_swipe_indicator">Mark icons with swipe actions</string>
+    <string name="icon_swipe_indicator_color">Mark color</string>
+    <string name="mark_color_labels">Like the labels</string>
+    <string name="mark_color_auto">Automatic (black or white)</string>
+    <string name="mark_color_custom">Custom color…</string>
+    <string name="popup_shortcuts_need_home">Shortcuts: make Supernova the home app</string>
     <string name="badge_style">Badge style</string>
     <!-- A badge is the mark on an icon whose app has notifications. Dots has no number,
          Numeric dots has one, Dynamic badges shows the notification's icon. -->
@@ -423,10 +429,66 @@
     <string name="auto_backups">Automatic backups</string>
     <string name="no_auto_backups">No automatic backups yet</string>
     <string name="auto_backups_latest">Latest %1$s</string>
+    <string name="group_external_backup">External folder auto-backup</string>
+    <string name="external_backup_folder">Backup folder</string>
+    <string name="external_backup_folder_none">Not set (tap to choose a folder)</string>
+    <string name="external_backup_folder_with_last">%1$s · Last %2$s</string>
+    <string name="external_backup_folder_set">External backup folder set</string>
+    <string name="external_backup_folder_cleared">External backup folder cleared</string>
+    <string name="external_backup_interval">Schedule</string>
+    <string name="external_backup_daily">Daily</string>
+    <string name="external_backup_every_3_days">Every 3 days</string>
+    <string name="external_backup_weekly">Weekly</string>
+    <string name="external_backup_keep">Keep backups</string>
+    <plurals name="external_backup_keep_value">
+        <item quantity="one">%d backup</item>
+        <item quantity="other">%d backups</item>
+    </plurals>
+    <string name="external_backup_now">Back up to folder now</string>
+    <string name="external_backup_saved">Saved to folder: %1$s</string>
+    <string name="external_backup_permission_failed">Could not persist access to the chosen folder</string>
+    <string name="export_encrypted_backup">Export encrypted backup</string>
+    <string name="export_encrypted_backup_subtitle">Protect the backup file with a password (AES-256-GCM)</string>
+    <string name="backup_password_title">Set backup password</string>
+    <string name="backup_password_hint">Password</string>
+    <string name="backup_password_confirm_hint">Confirm password</string>
+    <plurals name="backup_password_too_short">
+        <item quantity="one">Password must be at least %1$d character</item>
+        <item quantity="other">Password must be at least %1$d characters</item>
+    </plurals>
+    <string name="backup_password_mismatch">Passwords do not match</string>
+    <string name="backup_decrypt_title">Unlock encrypted backup</string>
+    <string name="backup_decrypt_action">Unlock</string>
+    <string name="backup_wrong_password">Wrong password or damaged encrypted backup</string>
+    <string name="focus_profiles">Focus profiles</string>
+    <string name="focus_profile_none">Normal (all apps)</string>
+    <string name="focus_profile_active">Active</string>
+    <string name="focus_profile_new">New focus profile</string>
+    <string name="focus_profile_default_name">Work</string>
+    <string name="focus_profile_edit_apps">Edit name &amp; hidden apps</string>
+    <string name="focus_profile_set_page">Preferred home page</string>
+    <string name="focus_profile_page_num">Page %1$d</string>
+    <plurals name="focus_profile_hidden_count">
+        <item quantity="one">%d hidden app</item>
+        <item quantity="other">%d hidden apps</item>
+    </plurals>
+    <string name="focus_profile_on_toast">Focus profile active: %1$s</string>
+    <string name="focus_profile_off_toast">Focus profile off</string>
+    <string name="focus_profile_limit_reached">Maximum number of focus profiles reached</string>
+    <string name="widget_stack_next">Next widget (%1$d/%2$d)</string>
+    <string name="widget_stack_add">Stack with widget…</string>
+    <string name="widget_stack_unstack">Unstack widget</string>
+    <string name="widget_stack_schedule">Widget schedule</string>
+    <string name="widget_schedule_morning">Morning (06:00–12:00)</string>
+    <string name="widget_schedule_work">Work (09:00–17:00)</string>
+    <string name="widget_schedule_evening">Evening (18:00–23:00)</string>
+    <string name="widget_schedule_night">Night (22:00–06:00)</string>
     <string name="restore_backup_q">Restore this backup?</string>
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup. Your other settings stay. Your current setup is saved under Automatic backups first.</string>
     <string name="restore">Restore</string>
+    <string name="backup_restored">Backup restored</string>
+    <string name="undo_restore_message">Undo brings back the layout and settings from before the restore.</string>
     <string name="settings_section_backup">Backup</string>
     <string name="back">Back</string>
 
@@ -578,6 +640,11 @@
     <string name="group_folders_header">Folders</string>
     <string name="group_empty">Empty</string>
     <string name="picker_tab_apps">Apps</string>
+    <string name="picker_open_app">Open the app</string>
+    <string name="picker_group_shortcuts">Shortcuts</string>
+    <string name="picker_group_recent">Recent</string>
+    <string name="picker_group_pinned">Pinned here</string>
+    <string name="picker_group_activities">Activities (%1$d)</string>
     <string name="swipe_down_haptic">Haptic feedback on swipe down</string>
     <string name="swipe_down_haptic_summary">A tick as swiping down opens the notifications</string>
     <string name="picker_tab_shortcuts">Shortcuts</string>
@@ -630,7 +697,6 @@
     <string name="crash_log_recovered_message">No crashes are on record, but the log holds problems the app recovered from. Share it with the developer if something isn\'t working, then clear it.</string>
     <string name="crash_log_share">Share crash log</string>
     <!-- Short, so the dialog's three buttons fit on one row. -->
-    <string name="crash_log_share_button">Share</string>
     <!-- Button: deletes the crash log. Keep it short. -->
     <string name="crash_log_clear">Clear</string>
     <string name="crash_log_subject">Supernova crash log</string>
@@ -742,6 +808,8 @@
     <string name="drawer_pull_to_search">Pull to search</string>
     <string name="folder_prioritize_first">Prioritize first icon</string>
     <string name="folder_prioritize_first_summary">The first app large in the folder icon, the rest small</string>
+    <string name="folder_preview_in_order">Preview the first apps</string>
+    <string name="folder_preview_in_order_summary">The folder icon shows its first apps in order, not the open folder\'s top-left corner</string>
     <string name="label_customize">Customize labels</string>
     <string name="folder_icon_scale">Icon size</string>
 
@@ -988,6 +1056,8 @@
     <string name="action_toggle_dock">Toggle dock</string>
     <string name="action_jump_to_page">Jump to page</string>
     <string name="action_desktop_previews">Desktop previews</string>
+    <string name="action_open_wallpapers">Wallpapers</string>
+    <string name="action_edit_home">Edit home screen</string>
     <string name="action_open_feed">Feed page</string>
     <string name="action_voice_search">Voice search</string>
     <string name="action_private_space">Private space</string>
@@ -1127,6 +1197,33 @@
     <string name="card_untitled">Card</string>
     <string name="card_widget_unavailable">Widget not available</string>
     <string name="search_cards">Search your cards</string>
+    <string name="search_settings">Search Supernova settings</string>
+    <string name="search_system_settings">Search Android system settings</string>
+    <string name="search_system_settings_header">Android settings</string>
+    <string name="system_setting_unavailable">This system setting is not available on this device</string>
+    <string name="sys_cat_network">Network &amp; internet</string>
+    <string name="sys_cat_connected">Connected devices</string>
+    <string name="sys_cat_device">Device</string>
+    <string name="sys_cat_privacy">Security &amp; privacy</string>
+    <string name="sys_cat_system">System</string>
+    <string name="sys_setting_wifi">Wi-Fi</string>
+    <string name="sys_setting_bluetooth">Bluetooth</string>
+    <string name="sys_setting_network">Network &amp; internet</string>
+    <string name="sys_setting_nfc">NFC</string>
+    <string name="sys_setting_vpn">VPN</string>
+    <string name="sys_setting_display">Display</string>
+    <string name="sys_setting_sound">Sound &amp; vibration</string>
+    <string name="sys_setting_battery">Battery</string>
+    <string name="sys_setting_storage">Storage</string>
+    <string name="sys_setting_apps">Apps</string>
+    <string name="sys_setting_security">Security</string>
+    <string name="sys_setting_privacy">Privacy</string>
+    <string name="sys_setting_location">Location</string>
+    <string name="sys_setting_accessibility">Accessibility</string>
+    <string name="sys_setting_date_time">Date &amp; time</string>
+    <string name="sys_setting_language_input">Languages &amp; input</string>
+    <string name="sys_setting_developer">Developer options</string>
+    <string name="sys_setting_android_all">Android settings</string>
     <string name="settings_section_cards">Cards</string>
     <string name="cards_add">Add card</string>
     <string name="today">Today</string>
@@ -1223,9 +1320,12 @@
     <!-- Edit sheet preview: the icon as it will look, and what differs from the default. -->
     <string name="edit_preview">Preview</string>
     <string name="edit_name">Name</string>
+    <string name="edit_search_tags">Search tags</string>
+    <string name="edit_search_tags_hint">Extra keywords, separated by commas (e.g. bank, money)</string>
     <string name="edit_no_changes">No changes</string>
     <string name="edit_change_renamed">Renamed</string>
     <string name="edit_change_hidden">Name hidden</string>
+    <string name="edit_change_tags">Search tags</string>
     <string name="edit_change_icon">Icon: %1$s</string>
     <string name="edit_shape_default">Default (launcher\'s shape)</string>
     <plurals name="save_changes">
@@ -1280,4 +1380,60 @@
     <string name="a11y_taller">Make taller</string>
     <string name="a11y_shorter">Make shorter</string>
     <string name="a11y_no_room">No free spot there</string>
+    <!-- 4-way icon swipes and the gesture overview -->
+    <string name="swipe_left_title">Swipe left</string>
+    <string name="swipe_right_title">Swipe right</string>
+    <string name="set_swipe_left_action">Set swipe left action</string>
+    <string name="set_swipe_right_action">Set swipe right action</string>
+    <string name="swipe_inherited">%1$s (app default)</string>
+    <plurals name="icon_swipes_overview_count">
+        <item quantity="one">%d swipe set</item>
+        <item quantity="other">%d swipes set</item>
+    </plurals>
+    <string name="icon_swipes_overview_empty">No icon or folder swipes set</string>
+    <string name="icon_swipes_clear_all">Clear all</string>
+    <string name="icon_swipes_clear_all_confirm">Remove all icon, folder and app-default swipe actions?</string>
+    <string name="icon_swipes_app_default">App default</string>
+    <string name="icon_swipes_cleared">Removed</string>
+    <string name="gesture_try">Try</string>
+    <string name="gesture_try_failed">Couldn\'t start it</string>
+    <string name="gesture_target_missing">Target missing</string>
+    <!-- Biometric and device-credential gates -->
+    <string name="folder_lock_biometric">Lock with biometrics</string>
+    <string name="folder_lock_biometric_summary">Require fingerprint, face, or screen lock to open this folder</string>
+    <string name="biometric_folder_subtitle">Verify to open this folder</string>
+    <string name="biometric_hidden_apps_subtitle">Verify to view or edit hidden apps</string>
+    <string name="biometric_desktop_unlock_subtitle">Verify to unlock the home screen layout</string>
+    <string name="biometric_no_lock_screen">No device screen lock set — continuing unlocked</string>
+    <string name="biometric_unavailable">Biometric verification is unavailable on this device</string>
+    <string name="biometric_unlock_desktop">Require unlock for layout</string>
+    <string name="biometric_unlock_desktop_summary">Ask for biometrics or screen lock before unlocking a locked home screen</string>
+    <string name="biometric_lock_hidden_apps">Lock Hidden apps</string>
+    <string name="biometric_lock_hidden_apps_summary">Require biometrics or screen lock to open the Hidden apps list</string>
+    <!-- Local Smartspace / At-a-Glance (offline + Breezy Weather bridge) -->
+    <string name="smartspace_section">At a glance (offline)</string>
+    <string name="smartspace_enabled">Show At a glance banner</string>
+    <string name="smartspace_enabled_summary">Show date, local weather, calendar events, and active media at the top of the home screen</string>
+    <string name="smartspace_show_weather">Breezy Weather updates</string>
+    <string name="smartspace_show_weather_summary">Receive local weather broadcasts from Breezy Weather (offline, no internet permission)</string>
+    <string name="smartspace_show_calendar">Next calendar event</string>
+    <string name="smartspace_show_calendar_summary">Show your next upcoming local calendar event when calendar access is granted</string>
+    <string name="smartspace_show_media">Now playing</string>
+    <string name="smartspace_show_media_summary">Show active media playback when notification access is enabled</string>
+    <string name="action_run_tasker_task">Run Tasker task</string>
+    <string name="picker_group_tasker_tasks">Tasks</string>
+    <string name="picker_tasker_allow">Allow access to Tasker tasks</string>
+    <string name="picker_tasker_external">Turn on “Allow External Access” in Tasker (Preferences › Misc)</string>
+    <string name="picker_tasker_none">No tasks in Tasker yet</string>
+    <string name="tasker_missing">Tasker is not installed</string>
+    <string name="gesture_overview_title">Gesture overview</string>
+    <string name="gesture_overview_home">Home screen gesture</string>
+    <string name="gesture_overview_hint">Tap a home screen gesture to change it, or an icon swipe to remove it</string>
+    <string name="crash_report_title">Supernova crashed</string>
+    <plurals name="crash_report_message">
+        <item quantity="one">Supernova crashed %d time since it last asked. Sending the crash log helps get it fixed. It goes only where you choose to share it.</item>
+        <item quantity="other">Supernova crashed %d times since it last asked. Sending the crash log helps get it fixed. It goes only where you choose to share it.</item>
+    </plurals>
+    <string name="crash_report_send">Report error</string>
+    <string name="crash_report_later">Not now</string>
 </resources>

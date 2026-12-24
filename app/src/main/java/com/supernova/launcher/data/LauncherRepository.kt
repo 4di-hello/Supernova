@@ -1,5 +1,7 @@
 package com.supernova.launcher.data
 
+import com.supernova.launcher.gesture.IconSwipe
+import com.supernova.launcher.gesture.SwipeDirection
 import android.content.Context
 import android.content.res.Resources
 import android.util.AtomicFile
@@ -575,7 +577,11 @@ class LauncherRepository(private val context: Context) {
             saved = true
             current.copy(
                 items = current.items.map {
-                    if (it.id == itemId) WorkspaceGeometry.widgetOn(it, area) else it
+                    if (it.id == itemId || (widget.stackId != null && it.stackId == widget.stackId)) {
+                        WorkspaceGeometry.widgetOn(it, area)
+                    } else {
+                        it
+                    }
                 }
             )
         }
@@ -584,15 +590,41 @@ class LauncherRepository(private val context: Context) {
 
     suspend fun setWidgetPadding(itemId: String, paddingDp: Int?) {
         mutate { current ->
+            val stackId = current.items.firstOrNull { it.id == itemId }?.stackId
             current.copy(
                 items = current.items.map {
-                    if (it.id == itemId && it.itemType == ItemType.WIDGET) {
+                    val sameTarget = it.id == itemId || (stackId != null && it.stackId == stackId)
+                    if (it.itemType == ItemType.WIDGET && sameTarget) {
                         it.copy(widgetPadding = paddingDp?.coerceIn(0, MAX_WIDGET_PADDING_DP))
                     } else {
                         it
                     }
                 }
             )
+        }
+    }
+
+    suspend fun stackWidgets(hostId: String, guestId: String) {
+        mutate { current ->
+            val newId = java.util.UUID.randomUUID().toString()
+            val updated = com.supernova.launcher.widget.WidgetStacks.stackTogether(
+                current.items, hostId, guestId, newId
+            )
+            current.copy(items = updated)
+        }
+    }
+
+    suspend fun unstackWidget(itemId: String) {
+        mutate { current ->
+            val updated = com.supernova.launcher.widget.WidgetStacks.unstack(current.items, itemId)
+            current.copy(items = updated)
+        }
+    }
+
+    suspend fun setWidgetStackSchedule(itemId: String, schedule: String?) {
+        mutate { current ->
+            val updated = com.supernova.launcher.widget.WidgetStacks.setSchedule(current.items, itemId, schedule)
+            current.copy(items = updated)
         }
     }
 
@@ -628,17 +660,55 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    suspend fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) {
+    suspend fun setFolderLocked(folderId: String, locked: Boolean) {
         mutate { current ->
             current.copy(
                 items = current.items.map {
-                    when {
-                        it.id != itemId -> it
-                        down -> it.copy(swipeActionDown = component, swipeLabelDown = label)
-                        else -> it.copy(swipeAction = component, swipeLabel = label)
-                    }
+                    if (it.id == folderId && it.itemType == ItemType.FOLDER) it.copy(locked = locked) else it
                 }
             )
+        }
+    }
+
+    suspend fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) =
+        setSwipeAction(itemId, if (down) SwipeDirection.DOWN else SwipeDirection.UP, component, label)
+
+    suspend fun setSwipeAction(itemId: String, direction: SwipeDirection, component: String?, label: String?) {
+        mutate { current ->
+            current.copy(
+                items = current.items.map {
+                    if (it.id == itemId) IconSwipe.withItemSwipe(it, direction, component, label) else it
+                }
+            )
+        }
+    }
+
+    // An app's default swipe, which every copy of it on the home screen does
+    // where it has no swipe of its own (gesture/IconSwipe).
+    suspend fun setAppDefaultSwipe(appKey: String, direction: SwipeDirection, component: String?, label: String?) {
+        mutate { current ->
+            val updated = IconSwipe.withAppDefaultSwipe(
+                current.appOverrides[appKey] ?: AppOverride(), direction, component, label
+            )
+            val overrides = current.appOverrides.toMutableMap()
+            if (updated.isEmpty()) overrides.remove(appKey) else overrides[appKey] = updated
+            current.copy(appOverrides = overrides)
+        }
+    }
+
+    // Every icon, folder and app-default swipe, for the overview's Clear all.
+    suspend fun clearAllIconSwipes() {
+        mutate { current ->
+            val items = current.items.map {
+                it.copy(
+                    swipeAction = null, swipeLabel = null, swipeActionDown = null, swipeLabelDown = null,
+                    swipeActionLeft = null, swipeLabelLeft = null, swipeActionRight = null, swipeLabelRight = null
+                )
+            }
+            val overrides = current.appOverrides.mapValues { (_, ov) ->
+                SwipeDirection.entries.fold(ov) { acc, dir -> IconSwipe.withAppDefaultSwipe(acc, dir, null, null) }
+            }.filterValues { !it.isEmpty() }
+            current.copy(items = items, appOverrides = overrides)
         }
     }
 
@@ -771,6 +841,18 @@ class LauncherRepository(private val context: Context) {
 
     suspend fun clearAppOverride(key: String) {
         mutate { current -> current.copy(appOverrides = current.appOverrides - key) }
+    }
+
+    suspend fun saveFocusProfile(profile: FocusProfile) {
+        mutate { current ->
+            current.copy(focusProfiles = FocusProfiles.upsert(current.focusProfiles, profile))
+        }
+    }
+
+    suspend fun deleteFocusProfile(profileId: String) {
+        mutate { current ->
+            current.copy(focusProfiles = FocusProfiles.remove(current.focusProfiles, profileId))
+        }
     }
 
     // One placed app's own Edit (AppItemEdits): `label` is the app's own
@@ -942,7 +1024,7 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    private fun writeAutoBackup(values: Preferences) {
+    private fun writeAutoBackup(values: Preferences): File {
         val payload = encodeBackup(values)
         check(autoBackupDir.isDirectory || autoBackupDir.mkdirs()) { "couldn't create the backup directory" }
         val written = File(autoBackupDir, "layout-${System.currentTimeMillis()}-${id()}.json")
@@ -951,6 +1033,7 @@ class LauncherRepository(private val context: Context) {
         // just written: a clock set back names it older than the rest, and
         // the snapshot taken before a reset or an import must survive.
         autoBackups().filter { it != written }.drop(AUTO_BACKUP_KEEP - 1).forEach { it.delete() }
+        return written
     }
 
     fun autoBackups(): List<File> =
@@ -972,14 +1055,15 @@ class LauncherRepository(private val context: Context) {
     }
 
     // A manual restore can recover an unreadable layout. Keep its raw document
-    // for a newer build without rotating out a usable snapshot.
-    private fun snapshotBeforeReplace(values: Preferences) {
+    // for a newer build without rotating out a usable snapshot. The snapshot
+    // written, which restores what was there; none for an unreadable layout.
+    private fun snapshotBeforeReplace(values: Preferences): File? {
         val raw = values[StoreKeys.model]
         if (raw != null && decode(raw) == null) {
             writeAtomically(File(context.filesDir, "unreadable_model.json"), raw)
-            return
+            return null
         }
-        writeAutoBackup(values)
+        return writeAutoBackup(values)
     }
 
     private fun writeAtomically(file: File, contents: String) {
@@ -1001,7 +1085,9 @@ class LauncherRepository(private val context: Context) {
         val droppedMissingApps: Int,
         val widgetsNeedingRebind: Int,
         // Another launcher's items Supernova has no place for.
-        val leftOut: Int = 0
+        val leftOut: Int = 0,
+        // The automatic backup taken just before, which undoes the restore.
+        val undo: File? = null
     ) {
         // What an import tells the user, a sentence for each count:
         // "Restored 12 items. Skipped 1 missing app." Before it is
@@ -1024,15 +1110,28 @@ class LauncherRepository(private val context: Context) {
         // Whether this id is still bound here, to this provider: a backup of
         // this same install, with its widget still up.
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean,
-        // Off when there is nothing to keep (an unreadable store, emptied):
-        // its empty snapshot would push a real backup out.
-        snapshotFirst: Boolean = true,
-        preview: Boolean = false
+        preview: Boolean = false,
+        origin: BackupOrigin = BackupOrigin.FILE
     ): ImportResult {
-        val payload = runCatching { json.decodeFromString<BackupPayload>(raw) }.getOrElse {
+        val read = runCatching { json.decodeFromString<BackupPayload>(raw) }.getOrElse {
             throw com.supernova.launcher.data.imports.UnreadableBackupException(R.string.import_not_a_backup)
         }
+        val payload = if (origin == BackupOrigin.FILE) StoredIntents.dialInsteadOfCall(read, json) else read
+        val snapshotFirst = origin != BackupOrigin.RECOVERY
         return restore(withRetiredFolderSort(raw, payload), isInstalled, widgetBound, snapshotFirst, preview)
+    }
+
+    // Where a backup being restored comes from.
+    enum class BackupOrigin {
+        // A file picked from outside: its Direct dials come in as dial only
+        // (StoredIntents.dialInsteadOfCall).
+        FILE,
+        // One of this install's own automatic backups, written by it.
+        AUTOMATIC,
+        // An automatic backup brought back over an unreadable store, with
+        // nothing to keep: no snapshot first, whose empty layout would push
+        // a real backup out.
+        RECOVERY
     }
 
     // A backup from before the folder A-Z setting was retired, taken with it
@@ -1059,10 +1158,14 @@ class LauncherRepository(private val context: Context) {
         if (converted.items.isEmpty()) {
             throw com.supernova.launcher.data.imports.UnreadableBackupException(R.string.import_nothing_to_bring)
         }
+        // Another launcher's Direct dials come in as dial only; the user's
+        // own, in the settings kept, stay as they are.
         val payload = BackupPayload(
             exportedAtEpochMs = System.currentTimeMillis(),
             model = modelFlow.first().copy(
-                items = converted.items, pageCount = converted.pageCount, defaultPage = converted.defaultPage
+                items = converted.items.map(StoredIntents::dialInsteadOfCall),
+                pageCount = converted.pageCount,
+                defaultPage = converted.defaultPage
             ),
             prefs = converted.prefs
         )
@@ -1079,7 +1182,7 @@ class LauncherRepository(private val context: Context) {
         snapshotFirst: Boolean = true,
         preview: Boolean = false
     ): ImportResult {
-        val migrated = ModelMigrations.migrate(payload.model)
+        val migrated = ImportLimits.bounded(ModelMigrations.migrate(payload.model))
 
         // Apps that vanished since the backup would render as dead icons.
         val missing = migrated.items.filter { item ->
@@ -1100,26 +1203,34 @@ class LauncherRepository(private val context: Context) {
             payload.prefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
         }
 
-        if (!preview) applyRestore(validated, restoredPrefs, snapshotFirst)
+        val undo = if (preview) null else applyRestore(validated, restoredPrefs, snapshotFirst)
 
         return ImportResult(
             restored = validated.items.size,
             droppedMissingApps = missing.size,
             widgetsNeedingRebind = RestoredWidgets.needingRebind(validated) +
-                if (payload.prefs.searchBarWidgetId != 0 && restoredPrefs.searchBarWidgetId == 0) 1 else 0
+                if (payload.prefs.searchBarWidgetId != 0 && restoredPrefs.searchBarWidgetId == 0) 1 else 0,
+            undo = undo
         )
     }
 
-    private suspend fun applyRestore(model: LauncherModel, restoredPrefs: LauncherPrefs, snapshotFirst: Boolean) {
+    // The snapshot taken first, if one was.
+    private suspend fun applyRestore(
+        model: LauncherModel,
+        restoredPrefs: LauncherPrefs,
+        snapshotFirst: Boolean
+    ): File? {
+        var snapshot: File? = null
         lock.withLock {
             context.supernovaStore.edit { prefs ->
-                if (snapshotFirst) snapshotBeforeReplace(prefs)
+                if (snapshotFirst) snapshot = snapshotBeforeReplace(prefs)
                 prefs[StoreKeys.model] = json.encodeToString(model)
                 LauncherPreferences.writeAll(prefs, restoredPrefs)
                 prefs.remove(StoreKeys.retiredFolderSortAz)
             }
         }
-        ShortcutPins.repin(context, model.items)
+        ShortcutPins.repin(context, model.items, restoredPrefs, model.appOverrides)
+        return snapshot
     }
 
     // The fresh-install layout (see DefaultLayoutBuilder), written only into a

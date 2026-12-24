@@ -26,9 +26,10 @@ class EditLockedPanel(
     init {
         binding.editLockedPadlock.setOnLongClickListener { padlock ->
             if (!isOpen()) return@setOnLongClickListener false
-            DesktopLock.unlock(viewModel)
-            onLockChanged(locked = false)
-            padlock.announceForAccessibility(padlock.context.getString(R.string.desktop_unlocked_toast))
+            DesktopLock.requestUnlock(padlock.context, viewModel) {
+                onLockChanged(locked = false)
+                padlock.announceForAccessibility(padlock.context.getString(R.string.desktop_unlocked_toast))
+            }
             true
         }
         binding.editLockedRelock.setOnCheckedChangeListener { _, on ->

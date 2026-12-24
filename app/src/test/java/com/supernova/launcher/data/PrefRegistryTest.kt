@@ -141,6 +141,26 @@ class PrefRegistryTest {
         assertEquals(3, written[Pref.feedShortcutRows.key])
     }
 
+    @Test
+    fun `an icon can be made as small as the slider allows and no smaller`() {
+        val floor = Pref.ICON_SCALE_MIN_PERCENT / 100f
+        assertEquals(0.5f, floor)
+        listOf(
+            Pref.iconScale.key, Pref.dockIconScale.key, Pref.drawerIconScale.key, Pref.folderIconScale.key
+        ).forEach { key ->
+            assertEquals(floor, LauncherPreferences.decode(mutablePreferencesOf(key to 0.5f)).let { read ->
+                listOf(read.iconScale, read.dockIconScale, read.drawerIconScale, read.folderIconScale)
+                    .first { it != 1f }
+            })
+            assertEquals(floor, LauncherPreferences.decode(mutablePreferencesOf(key to 0.1f)).let { read ->
+                listOf(read.iconScale, read.dockIconScale, read.drawerIconScale, read.folderIconScale)
+                    .first { it != 1f }
+            })
+        }
+        // An older, larger value is kept as it was.
+        assertEquals(0.7f, LauncherPreferences.decode(mutablePreferencesOf(Pref.iconScale.key to 0.7f)).iconScale)
+    }
+
     // The keys and types version 0.1.8 stored its settings under. A key
     // renamed or retyped here is a setting every upgrading user loses, so
     // this list only ever grows by leaving it alone: new settings need no

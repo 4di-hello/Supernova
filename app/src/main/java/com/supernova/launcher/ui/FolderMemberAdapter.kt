@@ -41,6 +41,9 @@ class FolderMemberAdapter(
     // `columns` tiles per page; 0 falls back to match_parent.
     var cellWidthPx: Int = 0
 
+    // Drawer app overrides for resolving app-wide default swipe marks inside folders.
+    var appOverrides: () -> Map<String, com.supernova.launcher.data.AppOverride> = { emptyMap() }
+
     // A home or dock folder's member swipes (#224): the host attaches its
     // icon-swipe listener to each tile it binds. Unset elsewhere (drawer
     // folders, the private space), where tiles have no swipes.
@@ -171,13 +174,16 @@ class FolderMemberAdapter(
         // its first app, as on home.
         private fun opensOnTap(item: LauncherItem) = item.itemType == ItemType.FOLDER && !item.swipeToOpen
 
-        // The same mark a home icon with a swipe shows, in the folder's
-        // label color.
+        // The same directional marks a home icon with swipes shows, in the
+        // chosen swipe mark color or the folder's label color.
         private fun swipeMark(item: LauncherItem): Drawable? {
-            val swipes = item.swipeAction != null || item.swipeActionDown != null ||
-                (item.itemType == ItemType.FOLDER && item.swipeToOpen)
-            if (!swipes || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
-            return SwipeIndicatorDrawable(binding.root.resources.displayMetrics.density, binding.label.currentTextColor)
+            val bound = com.supernova.launcher.gesture.IconSwipe.boundDirections(item, appOverrides())
+            if (!bound.any || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
+            return SwipeIndicatorDrawable(
+                binding.root.resources.displayMetrics.density,
+                SwipeIndicatorDrawable.color(labelPrefs, binding.label.currentTextColor, binding.root.context),
+                bound
+            )
         }
     }
 }

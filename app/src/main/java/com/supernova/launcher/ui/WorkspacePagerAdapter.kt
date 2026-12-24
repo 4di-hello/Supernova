@@ -114,6 +114,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
         fun onPageBound(canvas: ViewGroup)
     }
 
+    var activeWidgetStacks: () -> Map<String, Int> = { emptyMap() }
+
     private var pageCount: Int = 1
     // Infinite scroll: expose the pages three times over and keep the pager in
     // the middle copy (recenterIfNeeded), so a neighbour always exists on both
@@ -358,7 +360,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                     "${it.workspaceX},${it.workspaceY},${it.label},${it.hideLabel}," +
                     // An app that switched its launcher activity draws another icon (#433).
                     "${it.packageName}/${it.className}," +
-                    "${it.swipeAction},${it.swipeActionDown},${it.swipeToOpen},${it.widgetPadding}," +
+                    "${com.supernova.launcher.gesture.IconSwipe.signature(it, state.model.appOverrides)}," +
+                    "${it.widgetPadding}," +
                     // A restored widget's new id swaps its placeholder for the real view.
                     "${it.appWidgetId}" +
                     // Pausing an app greys its icon.
@@ -379,7 +382,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             "${prefs.showLabels}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV}|" +
             "${prefs.widgetPadding},${prefs.widgetCornerRadius}|" +
             "${prefs.labelSize},${prefs.labelColor},${prefs.labelShadow},${prefs.labelFont},${prefs.labelSingleLine}|" +
-            "${prefs.iconSwipeIndicator}|" +
+            "${prefs.iconSwipeIndicator},${prefs.iconSwipeIndicatorColor}|" +
             // A rotation changes the padding and the cell arithmetic below,
             // and nothing in the prefs announces it.
             "${host.landscape()}|" +
@@ -388,7 +391,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // and without these a page kept its old plates until a restart.
             "${prefs.folderIconShape},${prefs.folderIconOutline}," +
             "${prefs.folderMatchWindowColor},${prefs.folderPlateColor}," +
-            "${prefs.folderPrioritizeFirst},${prefs.folderBgColor}," +
+            "${prefs.folderPrioritizeFirst},${prefs.folderPreviewInOrder},${prefs.folderBgColor}," +
             // The window's order and columns pick the preview's members.
             "${prefs.folderColumns},${prefs.folderMode}," +
             "${prefs.folderIconScale},${prefs.folderMatchDesktop}," +
@@ -513,8 +516,14 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
 
             // As fitted to the grid in use: after a grid change, an item that
             // no longer lines up shows on a free cell (WorkspaceGeometry.fitted).
-            val pageItems = WorkspaceGeometry.fitted(state.model, cols, rows).items
+            // Stacked widgets collapse to their active member for this slot.
+            val rawPageItems = WorkspaceGeometry.fitted(state.model, cols, rows).items
                 .filter { it.container == ContainerType.WORKSPACE && it.page == page }
+            val pageItems = com.supernova.launcher.widget.WidgetStacks.visiblePageItems(
+                rawPageItems,
+                activeWidgetStacks(),
+                com.supernova.launcher.widget.WidgetStacks.currentMinuteOfDay()
+            )
             pageItems.forEach { item ->
                 val child = host.viewForItem(item)
                 if (child.parent != null) {

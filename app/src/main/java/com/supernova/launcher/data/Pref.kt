@@ -120,7 +120,10 @@ class ChoicePref<E : Enum<E>> internal constructor(
 // LauncherPreferences.set all follow from the two. The key strings are the
 // stored format: renaming one orphans what users have saved under it.
 object Pref {
-    private const val ICON_SCALE_MIN = 0.7f
+    // The smallest an icon is made, in percent: the Size sliders start here
+    // and the stored value can't go below it.
+    const val ICON_SCALE_MIN_PERCENT = 50
+    private const val ICON_SCALE_MIN = ICON_SCALE_MIN_PERCENT / 100f
     private const val ICON_SCALE_MAX = 2f
     private const val BADGE_SCALE_MIN = 0.6f
     private const val BADGE_SCALE_MAX = 1.6f
@@ -145,6 +148,9 @@ object Pref {
     const val FEED_SHADE_DEFAULT = 0x80000000.toInt()
     // Its opacity moves in fives, as the setting sliders do.
     const val FEED_SHADE_STEP = 5
+    // Retained snapshots in a user-picked external SAF backup folder.
+    const val EXTERNAL_BACKUP_KEEP_MIN = 3
+    const val EXTERNAL_BACKUP_KEEP_MAX = 20
 
     private val specs = mutableListOf<PrefSpec<*>>()
     val all: List<PrefSpec<*>> get() = specs
@@ -258,6 +264,7 @@ object Pref {
     val iconGlassFrost = int("icon_glass_frost", 0..PaneGlass.FROST_MAX)
     val iconGlassTint = text("icon_glass_tint")
     val iconSwipeIndicator = bool("icon_swipe_indicator")
+    val iconSwipeIndicatorColor = text("icon_swipe_indicator_color")
     val themedIcons = bool("themed_icons")
     val themedIconsAutogen = bool("themed_icons_autogen")
     val lockMethod = choice("lock_method", LockMethod.entries)
@@ -270,6 +277,7 @@ object Pref {
     val badgeOnCorner = bool("badge_on_corner")
     val folderPreviewStyle = choice("folder_preview_style", FolderPreviewStyle.entries)
     val folderPrioritizeFirst = bool("folder_prioritize_first")
+    val folderPreviewInOrder = bool("folder_preview_in_order")
     val folderColumns = int("folder_columns", 0..GridLimits.FOLDER_COLUMNS_BIG)
     val folderCloseOnLaunch = bool("folder_close_on_launch")
     val folderIconScale = float("folder_icon_scale", ICON_SCALE_MIN..ICON_SCALE_MAX)
@@ -322,6 +330,8 @@ object Pref {
     val searchAppsOneRow = bool("search_apps_one_row")
     val searchContactCards = bool("search_contact_cards")
     val searchCards = bool("search_cards")
+    val searchSettings = bool("search_settings")
+    val searchSystemSettings = bool("search_system_settings")
     val searchCalculator = bool("search_calculator")
     val searchHiddenApps = bool("search_hidden_apps")
     val searchHistory = bool("search_history")
@@ -370,6 +380,15 @@ object Pref {
     val feedShortcutRows = int("feed_shortcut_rows", 1..FEED_SHORTCUT_ROWS_MAX)
     val labsEnabled = bool("labs_enabled")
     val labsShowComponent = bool("labs_show_component")
+    val externalBackupInterval = choice("external_backup_interval", ExternalBackupInterval.entries)
+    val externalBackupKeep = int("external_backup_keep", EXTERNAL_BACKUP_KEEP_MIN..EXTERNAL_BACKUP_KEEP_MAX)
+    val activeFocusProfile = text("active_focus_profile")
+    val biometricLockHiddenApps = bool("biometric_lock_hidden_apps")
+    val biometricUnlockDesktop = bool("biometric_unlock_desktop")
+    val smartspaceEnabled = bool("smartspace_enabled")
+    val smartspaceShowWeather = bool("smartspace_show_weather")
+    val smartspaceShowCalendar = bool("smartspace_show_calendar")
+    val smartspaceShowMedia = bool("smartspace_show_media")
     val labsExportPng = bool("labs_export_png")
     val labsBigGrid = bool("labs_big_grid")
 

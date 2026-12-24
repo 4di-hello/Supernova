@@ -555,6 +555,7 @@
     <string name="group_folders_header">Папки</string>
     <string name="group_empty">Пусто</string>
     <string name="picker_tab_apps">Приложения</string>
+    <string name="picker_open_app">Открыть приложение</string>
     <string name="swipe_down_haptic">Виброотклик при свайпе вниз</string>
     <string name="swipe_down_haptic_summary">Лёгкая вибрация, когда свайп вниз открывает уведомления</string>
     <string name="picker_tab_shortcuts">Ярлыки</string>
@@ -605,7 +606,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Сбоев не записано, но в журнале есть ошибки, после которых приложение смогло продолжить работу. Если что-то не работает, отправьте журнал разработчику, а затем очистите его.</string>
     <string name="crash_log_share">Отправить журнал сбоев</string>
-    <string name="crash_log_share_button">Отправить</string>
     <string name="crash_log_clear">Очистить</string>
     <string name="crash_log_subject">Журнал сбоев Supernova</string>
     <string name="crash_log_share_failed">Не удалось отправить журнал сбоев: %1$s</string>
@@ -905,6 +905,8 @@
     <string name="action_toggle_dock">Показать или скрыть док-панель</string>
     <string name="action_jump_to_page">Перейти на страницу</string>
     <string name="action_desktop_previews">Обзор страниц</string>
+    <string name="action_open_wallpapers">Обои</string>
+    <string name="action_edit_home">Изменить главный экран</string>
     <string name="action_open_feed">Страница ленты</string>
     <string name="action_voice_search">Голосовой поиск</string>
     <string name="action_private_space">Частное пространство</string>

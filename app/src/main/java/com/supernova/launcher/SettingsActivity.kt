@@ -68,6 +68,7 @@ import com.supernova.launcher.ui.reason
 import com.supernova.launcher.ui.settings.ColorPick
 import com.supernova.launcher.ui.settings.ColorSheet
 import com.supernova.launcher.ui.settings.EnumLabels
+import com.supernova.launcher.ui.settings.GestureOverviewSheet
 import com.supernova.launcher.ui.settings.PreviewController
 import com.supernova.launcher.ui.settings.PreviewKind
 import com.supernova.launcher.ui.settings.SettingItem
@@ -179,7 +180,7 @@ class SettingsActivity : AppCompatActivity() {
         render()
     }
 
-    private val backup = com.supernova.launcher.ui.BackupTransfer(this, { viewModel })
+    private val backup = com.supernova.launcher.ui.BackupTransfer(this, { viewModel }, offersUndo = true)
 
     // The Permissions page: a grant or refusal shows on the row at once. A
     // refusal that comes back at once came without a dialog: the system
@@ -424,6 +425,10 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         com.supernova.launcher.ui.DialogDims.drawDims(theme)
         appliedAccent = ThemeEngine.applySettingsAccent(this, viewModel.state.value.prefs)
+        // Shares from an earlier visit are done with.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runLogged("clear old shares") { com.supernova.launcher.data.ShareStaging.pruneStale(this@SettingsActivity) }
+        }
         appliedText = com.supernova.launcher.ui.theme.CustomAccent.settingsText(this, viewModel.state.value.prefs)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -594,11 +599,27 @@ class SettingsActivity : AppCompatActivity() {
             editHomeButton = {
                 showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, ::saveHomeButton)
             },
+            openGestureOverview = {
+                GestureOverviewSheet.show(this, viewModel) { gesture ->
+                    showActionPicker(getString(EnumLabels.of(gesture)), GestureDefaults.pickerActions) {
+                        viewModel.setGestureBinding(gesture, it)
+                    }
+                }
+            },
             pickLockMethod = ::showLockMethodPicker,
             editHiddenApps = ::showHiddenAppsPicker,
+            openFocusProfiles = {
+                com.supernova.launcher.ui.settings.FocusProfileSheet.show(this, viewModel, ::render)
+            },
             exportBackup = backup::pickExportFile,
+            exportEncryptedBackup = backup::pickEncryptedExportFile,
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
+            pickExternalBackupFolder = {
+                runLogged("pick backup folder") { externalBackupFolderLauncher.launch(null) }
+            },
+            clearExternalBackupFolder = ::clearExternalBackupFolder,
+            runExternalBackupNow = ::runExternalBackupNow,
             resetToDefaults = ::confirmResetToDefaults,
             quickStart = {
                 // Re-run mode: the wizard skips its gate writes and just
@@ -1574,6 +1595,8 @@ class SettingsActivity : AppCompatActivity() {
                 )
                 is com.supernova.launcher.ui.ActionPick.Activity ->
                     GestureBinding(GestureAction.LAUNCH_INTENT, payload = pick.intentUri, label = pick.label)
+                is com.supernova.launcher.ui.ActionPick.TaskerTask ->
+                    GestureBinding(GestureAction.RUN_TASKER_TASK, payload = pick.name, label = pick.label)
                 // Only a folder's own swipe rows offer this: there is no
                 // folder for a gesture to open an item of.
                 is com.supernova.launcher.ui.ActionPick.FolderItem -> return@show
@@ -1593,7 +1616,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun saveHomeButton(binding: GestureBinding) {
-        viewModel.set(Pref.homeButtonAction, GestureDefaults.encodeBinding(binding))
+        viewModel.setHomeButtonBinding(binding)
         // Mirror the legacy pref so old builds and backups derive the same
         // behavior, like badgeStyle keeps badgeCounts in sync.
         viewModel.set(Pref.homeSearch, binding.action == GestureAction.OPEN_SEARCH)
@@ -2015,6 +2038,44 @@ class SettingsActivity : AppCompatActivity() {
         runLogged("ask for device admin") { deviceAdminLauncher.launch(intent) }
     }
 
+    private val externalBackupFolderLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            if (!com.supernova.launcher.data.ExternalAutoBackup.takePersistableAccess(this, uri)) {
+                Toast.makeText(this, R.string.external_backup_permission_failed, Toast.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
+            viewModel.setExternalBackupFolder(uri)
+            if (viewModel.state.value.prefs.externalBackupInterval ==
+                com.supernova.launcher.data.ExternalBackupInterval.OFF
+            ) {
+                viewModel.set(Pref.externalBackupInterval, com.supernova.launcher.data.ExternalBackupInterval.DAILY)
+            }
+            Toast.makeText(this, R.string.external_backup_folder_set, Toast.LENGTH_SHORT).show()
+            render()
+        }
+
+    private fun clearExternalBackupFolder() {
+        if (viewModel.externalBackupTreeUri().isBlank()) return
+        viewModel.setExternalBackupFolder(null)
+        viewModel.set(Pref.externalBackupInterval, com.supernova.launcher.data.ExternalBackupInterval.OFF)
+        Toast.makeText(this, R.string.external_backup_folder_cleared, Toast.LENGTH_SHORT).show()
+        render()
+    }
+
+    private fun runExternalBackupNow() {
+        viewModel.runExternalBackupNow { outcome ->
+            outcome.onSuccess { name ->
+                Toast.makeText(this, getString(R.string.external_backup_saved, name), Toast.LENGTH_SHORT).show()
+                render()
+            }.onFailure { err ->
+                Toast.makeText(
+                    this, getString(R.string.backup_export_failed, err.reason(this)), Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     private fun showAutoBackups() {
         val backups = viewModel.autoBackups()
         if (backups.isEmpty()) {
@@ -2031,18 +2092,16 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    // Share a fresh export through a chooser. The payload is staged in
-    // cacheDir/share, the only path the manifest FileProvider exposes.
+    // Share a fresh export through a chooser, staged by ShareStaging.
     private fun shareBackup() {
         lifecycleScope.launch {
             runLogged("share backup") {
                 val payload = viewModel.exportBackup()
-                val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
-                val file = java.io.File(dir, "backup-${System.currentTimeMillis()}.json")
-                file.writeText(payload)
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this@SettingsActivity, "$packageName.fileprovider", file
-                )
+                val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.supernova.launcher.data.ShareStaging.stage(
+                        this@SettingsActivity, "backup-${System.currentTimeMillis()}.json", payload
+                    )
+                }
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("application/json")
                     .putExtra(Intent.EXTRA_STREAM, uri)
@@ -2079,37 +2138,13 @@ class SettingsActivity : AppCompatActivity() {
                     resources.getQuantityString(R.plurals.crash_log_message, count, count)
                 }
             )
-            .setPositiveButton(R.string.crash_log_share_button) { _, _ -> shareCrashLog() }
+            .setPositiveButton(R.string.crash_report_send) { _, _ -> CrashReport.share(this) }
             .setNeutralButton(R.string.crash_log_clear) { _, _ ->
-                SupernovaApp.crashLog(this).delete()
+                CrashReport.clear(this)
                 render()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
-    }
-
-    // Staged in cacheDir/share like the backup, the only path the manifest
-    // FileProvider exposes.
-    private fun shareCrashLog() {
-        runLogged("share crash log") {
-            val header = "Supernova ${SupernovaApp.versionLabel(this)}\n" +
-                "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
-                "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n"
-            val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
-            val file = java.io.File(dir, "supernova-crash-log.txt")
-            file.writeText(header + SupernovaApp.crashLog(this).readText())
-            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val send = Intent(Intent.ACTION_SEND)
-                .setType("text/plain")
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_log_subject))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(send, getString(R.string.crash_log_share)))
-        }.onFailure {
-            val text = getString(R.string.crash_log_share_failed, it.reason(this@SettingsActivity))
-            Toast.makeText(this, text, Toast.LENGTH_LONG)
-                .show()
-        }
     }
 
     private fun confirmResetCustomIcons() {
@@ -2386,12 +2421,20 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showHiddenAppsPicker() {
-        showAppChecklist(
+        com.supernova.launcher.security.BiometricGate.authenticate(
+            context = this,
             title = getString(R.string.hidden_apps),
-            apps = viewModel.state.value.apps,
-            checked = { viewModel.isAppHidden(it) },
-            onSave = { changes -> changes.forEach { (app, hidden) -> viewModel.setAppHidden(app, hidden) } }
-        )
+            subtitle = getString(R.string.biometric_hidden_apps_subtitle),
+            scopeKey = "hidden_apps",
+            required = viewModel.state.value.prefs.biometricLockHiddenApps
+        ) {
+            showAppChecklist(
+                title = getString(R.string.hidden_apps),
+                apps = viewModel.state.value.apps,
+                checked = { viewModel.isAppHidden(it) },
+                onSave = { changes -> changes.forEach { (app, hidden) -> viewModel.setAppHidden(app, hidden) } }
+            )
+        }
     }
 
     // The picker shows what a pack looks like rather than only naming

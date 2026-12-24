@@ -72,7 +72,7 @@ internal class IntentText(
         }
 
         // Percent escapes, as Uri.encode writes them.
-        private fun unescape(value: String): String {
+        internal fun unescape(value: String): String {
             if ('%' !in value) return value
             val out = java.io.ByteArrayOutputStream(value.length)
             var i = 0

@@ -18,6 +18,8 @@ object ActionIcons {
         GestureAction.RECENTS -> R.drawable.ic_action_recents
         GestureAction.LOCK_SCREEN -> R.drawable.ic_action_lock
         GestureAction.OPEN_SETTINGS -> R.drawable.ic_action_settings
+        GestureAction.OPEN_WALLPAPERS -> R.drawable.ic_wallpaper
+        GestureAction.EDIT_HOME -> R.drawable.ic_menu_edit
         GestureAction.DEFAULT_PAGE -> R.drawable.ic_action_home
         GestureAction.TOGGLE_DOCK -> R.drawable.ic_action_dock
         GestureAction.TOGGLE_STATUS_BAR -> R.drawable.ic_action_status_bar
@@ -31,7 +33,8 @@ object ActionIcons {
         // context or a payload target), but map to something sensible.
         GestureAction.LAUNCH_APP,
         GestureAction.LAUNCH_SHORTCUT,
-        GestureAction.LAUNCH_INTENT -> R.drawable.ic_action_drawer
+        GestureAction.LAUNCH_INTENT,
+        GestureAction.RUN_TASKER_TASK -> R.drawable.ic_action_drawer
         GestureAction.LAUNCH_FOLDER_ITEM -> R.drawable.ic_action_folder_item
         GestureAction.JUMP_TO_PAGE -> R.drawable.ic_action_jump_page
         GestureAction.NONE -> R.drawable.ic_action_drawer

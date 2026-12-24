@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -38,6 +39,7 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.data.LauncherRepository.BackupOrigin
 import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefSpec
@@ -49,7 +51,9 @@ import com.supernova.launcher.data.imports.LayoutConverter
 import com.supernova.launcher.data.imports.PickedBackup
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureBinding
+import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.SwipeDirection
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.runLogged
@@ -191,6 +195,10 @@ class LauncherViewModel(
     // failed write clears it, and the tries are counted.
     private var autoBackupWritten = false
     private var autoBackupTries = 0
+    @Volatile
+    private var externalBackupTreeUriCache: String = ""
+    @Volatile
+    private var externalBackupLastMsCache: Long = 0L
     private var shortcutsRepinned = false
 
     // Whether each of the two icon-configuration collectors has applied its
@@ -335,6 +343,10 @@ class LauncherViewModel(
                 recentLaunches = it
                 launches.value += 1
             }
+        }
+        viewModelScope.launch {
+            externalBackupTreeUriCache = preferences.externalBackupTreeUri()
+            externalBackupLastMsCache = preferences.externalBackupLastMs()
         }
         // Smart folders are on by default, so the category folders are made
         // automatically; the toggle and the install hook regenerate them, so
@@ -484,6 +496,7 @@ class LauncherViewModel(
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
         privateSpaceFlow.value = catalog.privateSpace()
+        forgetPrivateLaunchesOnce(privateSpaceFlow.value)
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
@@ -604,6 +617,7 @@ class LauncherViewModel(
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
         privateSpaceFlow.value = catalog.privateSpace()
+        forgetPrivateLaunchesOnce(privateSpaceFlow.value)
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
@@ -1161,6 +1175,20 @@ class LauncherViewModel(
     fun setGestureBinding(gesture: Gesture, binding: GestureBinding) {
         viewModelScope.launch {
             preferences.setGestureBinding(gesture.name, GestureDefaults.encode(gesture, binding))
+            if (binding.action == GestureAction.LAUNCH_SHORTCUT) pinShortcutTarget(binding.payload, 0L)
+        }
+    }
+
+    fun setHomeButtonBinding(binding: GestureBinding) {
+        set(Pref.homeButtonAction, GestureDefaults.encodeBinding(binding))
+        if (binding.action == GestureAction.LAUNCH_SHORTCUT) pinShortcutTarget(binding.payload, 0L)
+    }
+
+    // A shortcut picked for a gesture or an icon swipe, pinned to this
+    // launcher so it still opens once its app drops it from its list.
+    private fun pinShortcutTarget(raw: String?, fallbackSerial: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            com.supernova.launcher.data.ShortcutPins.pinTarget(getApplication(), raw, fallbackSerial)
         }
     }
 
@@ -1187,14 +1215,19 @@ class LauncherViewModel(
     // still show or open them once the space is locked.
     fun visibleApps(): List<LaunchableApp> {
         val current = state.value
-        val hidden = current.prefs.hiddenApps
+        val hidden = com.supernova.launcher.data.FocusProfiles.effectiveHiddenKeys(
+            current.prefs.hiddenApps,
+            current.model.focusProfiles,
+            current.prefs.activeFocusProfile
+        )
         // Launch counts only order the usage sorts: keyed on them always,
         // every app launch re-sorted the whole list at the next open.
         val sort = current.prefs.drawerSort
         val byUsage = sort == com.supernova.launcher.ui.DrawerSort.MOST_USED ||
             sort == com.supernova.launcher.ui.DrawerSort.RECENTLY_USED
         val inputs = listOf(
-            current.apps, hidden, current.model.appOverrides, sort,
+            current.apps, current.prefs.hiddenApps, current.prefs.activeFocusProfile,
+            current.model.focusProfiles, current.model.appOverrides, sort,
             launchCounts.takeIf { byUsage }, recentLaunches.takeIf { byUsage },
             java.util.Locale.getDefault()
         )
@@ -1203,6 +1236,47 @@ class LauncherViewModel(
         visibleAppsMemo = Memo(inputs, apps to apps.map(::hiddenKey))
         return apps
     }
+
+    fun focusProfiles(): List<com.supernova.launcher.data.FocusProfile> =
+        state.value.model.focusProfiles
+
+    fun activeFocusProfile(): com.supernova.launcher.data.FocusProfile? =
+        com.supernova.launcher.data.FocusProfiles.active(
+            state.value.model.focusProfiles,
+            state.value.prefs.activeFocusProfile
+        )
+
+    fun setActiveFocusProfile(profileId: String) = set(Pref.activeFocusProfile, profileId)
+
+    fun saveFocusProfile(profile: com.supernova.launcher.data.FocusProfile) =
+        persist { repository.saveFocusProfile(profile) }
+
+    fun deleteFocusProfile(profileId: String) {
+        if (state.value.prefs.activeFocusProfile == profileId) {
+            set(Pref.activeFocusProfile, "")
+        }
+        persist { repository.deleteFocusProfile(profileId) }
+    }
+
+    private val activeWidgetStackIndex = mutableMapOf<String, Int>()
+
+    fun activeWidgetStacks(): Map<String, Int> = activeWidgetStackIndex.toMap()
+
+    fun cycleWidgetStack(item: LauncherItem) {
+        val stackId = item.stackId ?: return
+        val members = com.supernova.launcher.widget.WidgetStacks.membersOf(state.value.model.items, stackId)
+        if (members.size <= 1) return
+        activeWidgetStackIndex[stackId] = com.supernova.launcher.widget.WidgetStacks.nextIndex(members, item.id)
+    }
+
+    fun stackWidgets(hostId: String, guestId: String) =
+        persist { repository.stackWidgets(hostId, guestId) }
+
+    fun unstackWidget(itemId: String) =
+        persist { repository.unstackWidget(itemId) }
+
+    fun setWidgetStackSchedule(itemId: String, schedule: String?) =
+        persist { repository.setWidgetStackSchedule(itemId, schedule) }
 
     // visibleApps() with each app's key beside it, by position.
     private fun visibleAppKeys(): Pair<List<LaunchableApp>, List<String>> {
@@ -1268,6 +1342,9 @@ class LauncherViewModel(
     fun overrideFor(app: LaunchableApp): AppOverride =
         state.value.model.appOverrides[hiddenKey(app)] ?: AppOverride()
 
+    fun searchTagsFor(app: LaunchableApp): List<String> =
+        state.value.model.appOverrides[hiddenKey(app)]?.parsedSearchTags().orEmpty()
+
     // The catalog's label, ignoring any rename override.
     fun rawLabelOf(app: LaunchableApp): String =
         state.value.apps.firstOrNull {
@@ -1313,6 +1390,9 @@ class LauncherViewModel(
 
     fun setFolderHideLabel(folderId: String, hide: Boolean) =
         persist { repository.setFolderHideLabel(folderId, hide) }
+
+    fun setFolderLocked(folderId: String, locked: Boolean) =
+        persist { repository.setFolderLocked(folderId, locked) }
 
     // As a custom icon does, this makes a smart folder the user's.
     fun setGroupHideLabel(id: String, hide: Boolean) = editGroup(id) { it.copy(hideLabel = hide, smart = false) }
@@ -1361,7 +1441,23 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
-    fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
+    // Launch counts and times feed Recently used and the search ranking. A
+    // private space app's are never written down: the store sits outside the
+    // space, readable while it is locked.
+    fun noteLaunch(app: LaunchableApp) {
+        if (app.privateSpace || isPrivateSerial(app.userSerial)) return
+        persist { preferences.recordLaunch(hiddenKey(app)) }
+    }
+
+    // Once a private space is seen: any launches of it an earlier version
+    // wrote down are dropped.
+    private fun forgetPrivateLaunchesOnce(space: PrivateSpace?) {
+        if (space == null || privateLaunchesForgotten) return
+        privateLaunchesForgotten = true
+        persist { preferences.forgetLaunches(space.userSerial) }
+    }
+
+    private var privateLaunchesForgotten = false
 
     fun personalApps(): List<LaunchableApp> = visibleApps().filterNot { it.work }
 
@@ -1693,7 +1789,24 @@ class LauncherViewModel(
     suspend fun availableIconPacks(): List<IconPack> =
         withContext(Dispatchers.Default) { catalog.availableIconPacks() }
 
-    fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) = persist { repository.setSwipeAction(itemId, component, label, down) }
+    fun setSwipeAction(itemId: String, component: String?, label: String?, down: Boolean = false) =
+        setSwipeAction(itemId, if (down) SwipeDirection.DOWN else SwipeDirection.UP, component, label)
+
+    fun setSwipeAction(itemId: String, direction: SwipeDirection, component: String?, label: String?) {
+        persist { repository.setSwipeAction(itemId, direction, component, label) }
+        val serial = state.value.model.items.firstOrNull { it.id == itemId }?.userSerial ?: 0L
+        pinShortcutTarget(component, serial)
+    }
+
+    fun setAppDefaultSwipe(app: LaunchableApp, direction: SwipeDirection, component: String?, label: String?) =
+        setAppDefaultSwipe(hiddenKey(app), direction, component, label)
+
+    fun setAppDefaultSwipe(appKey: String, direction: SwipeDirection, component: String?, label: String?) {
+        persist { repository.setAppDefaultSwipe(appKey, direction, component, label) }
+        pinShortcutTarget(component, appKey.substringBefore('/').toLongOrNull() ?: 0L)
+    }
+
+    fun clearAllIconSwipes() = persist { repository.clearAllIconSwipes() }
 
     fun addPage() = persist { repository.addPage() }
 
@@ -1795,18 +1908,65 @@ class LauncherViewModel(
         autoBackupTries++
         viewModelScope.launch {
             autoBackupWritten = repository.writeAutoBackup()
+            runExternalAutoBackupIfDue()
         }
     }
 
-    // Once per session, with the real layout loaded: the home screen's app
-    // shortcuts pinned again where a pin went missing - a layout restored
-    // before this launcher held the home role couldn't pin them then.
+    fun externalBackupTreeUri(): String = externalBackupTreeUriCache
+
+    fun externalBackupLastMs(): Long = externalBackupLastMsCache
+
+    fun setExternalBackupFolder(uri: android.net.Uri?) {
+        val raw = uri?.toString().orEmpty()
+        externalBackupTreeUriCache = raw
+        viewModelScope.launch { preferences.setExternalBackupTreeUri(raw) }
+    }
+
+    fun runExternalBackupNow(onDone: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { writeExternalBackupNow() }
+            onDone(result)
+        }
+    }
+
+    private suspend fun runExternalAutoBackupIfDue() {
+        val prefs = state.value.prefs
+        val rawUri = externalBackupTreeUriCache.ifBlank { preferences.externalBackupTreeUri() }
+        externalBackupTreeUriCache = rawUri
+        if (rawUri.isBlank()) return
+        val lastMs = externalBackupLastMsCache.takeIf { it > 0L } ?: preferences.externalBackupLastMs()
+        externalBackupLastMsCache = lastMs
+        val now = System.currentTimeMillis()
+        if (!com.supernova.launcher.data.ExternalAutoBackup.isDue(now, lastMs, prefs.externalBackupInterval)) return
+        withContext(Dispatchers.IO) { writeExternalBackupNow(now) }
+    }
+
+    private suspend fun writeExternalBackupNow(nowMs: Long = System.currentTimeMillis()): Result<String> {
+        val rawUri = externalBackupTreeUriCache.ifBlank { preferences.externalBackupTreeUri() }
+        if (rawUri.isBlank()) return Result.failure(IllegalStateException("no external backup folder selected"))
+        val payload = repository.exportBackup()
+        val keep = state.value.prefs.externalBackupKeep
+        val outcome = com.supernova.launcher.data.ExternalAutoBackup.writeAndPrune(
+            getApplication(), rawUri.toUri(), payload, keep, nowMs
+        )
+        if (outcome.isSuccess) {
+            externalBackupLastMsCache = nowMs
+            preferences.setExternalBackupLastMs(nowMs)
+        }
+        return outcome
+    }
+
+    // Once per session, with the real layout loaded: the app shortcuts the
+    // home screen, its swipes and its gestures open pinned again where a pin
+    // went missing - a layout restored before this launcher held the home
+    // role couldn't pin them then.
     fun repinShortcutsOnce() {
         if (shortcutsRepinned) return
         shortcutsRepinned = true
-        val items = state.value.model.items
+        val model = state.value.model
+        val prefs = state.value.prefs
         viewModelScope.launch(Dispatchers.IO) {
-            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), items)
+            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), model.items, prefs, model.appOverrides)
         }
     }
 
@@ -1828,7 +1988,8 @@ class LauncherViewModel(
     private suspend fun importPickedNow(picked: PickedBackup, preview: Boolean): LauncherRepository.ImportResult =
         when (picked) {
             is PickedBackup.Own -> repository.importBackup(
-                picked.json, ::isInstalled, widgetBoundCheck(), preview = preview
+                picked.json, ::isInstalled, widgetBoundCheck(), preview = preview,
+                origin = if (picked.trusted) BackupOrigin.AUTOMATIC else BackupOrigin.FILE
             )
             is PickedBackup.Other -> repository.importLayout(
                 com.supernova.launcher.data.imports.PhonePalette.applied(getApplication(), picked.layout),
@@ -1836,7 +1997,7 @@ class LauncherViewModel(
                 LayoutConverter.Phone(
                     activityFor = catalog::launchActivity,
                     encodeIcon = { bytes ->
-                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        com.supernova.launcher.data.OutsidePictures.decode(bytes)
                             ?.let(com.supernova.launcher.data.GalleryIconCodec::encode)
                     },
                     widgetName = ::widgetName,

@@ -24,57 +24,78 @@ import kotlinx.coroutines.withContext
 // as the app sheet's swipe rows do.
 object FolderEditSheet {
 
+    @Suppress("LongParameterList")
     fun show(
         context: Context,
         scope: CoroutineScope,
         viewModel: LauncherViewModel,
         folder: LauncherItem,
-        // Host-provided photo picker (the ActivityResult launcher is
-        // registered on the activity).
         pickPhoto: PhotoPicker,
-        // Opens the host's swipe action picker, calling back with the chosen
-        // label (null = cleared) so the row can refresh without racing the
-        // async model write.
-        onEditSwipe: (down: Boolean, onPicked: (String?) -> Unit) -> Unit
+        onEditSwipe: (com.supernova.launcher.gesture.SwipeDirection, onPicked: (String?) -> Unit) -> Unit
     ) {
         val binding = SheetAppEditBinding.inflate(LayoutInflater.from(context))
         val dialog = Sheets.open(context)
         dialog.setContentView(binding.root)
 
-        val originalName = folder.label
-        val originalPack = folder.customIconPack
-        val originalIcon = folder.customIconName
-        val originalPhoto = folder.iconBase64
-        val originalRaw = folder.iconRaw
-        val icon = IconChoice(originalPack, originalIcon, originalPhoto, originalRaw)
+        val original = IconChoice(folder.customIconPack, folder.customIconName, folder.iconBase64, folder.iconRaw)
+        val icon = original.copy()
 
-        binding.editTitle.text = context.shownFolderName(originalName)
-        binding.editLabel.setText(originalName)
+        binding.editTitle.text = context.shownFolderName(folder.label)
+        binding.editLabel.setText(folder.label)
         hideAppRows(binding)
         bindIconRows(scope, viewModel, binding, icon, pickPhoto, folderApps(viewModel, folder))
         val isFolder = folder.itemType == ItemType.FOLDER
-        if (isFolder) bindHideLabel(binding, folder.hideLabel)
+        if (isFolder) {
+            bindHideLabel(binding, folder.hideLabel)
+            bindFolderLocked(binding, folder.locked)
+        }
+        bindFolderSwipes(context, viewModel, binding, folder, isFolder, onEditSwipe)
 
-        // Read live, so a re-open shows what a just-committed pick left.
-        fun live(): LauncherItem? = viewModel.state.value.model.items.firstOrNull { it.id == folder.id }
-        var swipeToOpen = live()?.swipeToOpen ?: folder.swipeToOpen
-        var upLabel = live()?.swipeLabel
-        var downLabel = live()?.swipeLabelDown
+        binding.cancelButton.setOnClickListener { dialog.dismiss() }
+        binding.saveButton.setOnClickListener {
+            saveFolderEdits(viewModel, binding, folder, isFolder, original, icon)
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
+    @Suppress("LongParameterList")
+    private fun bindFolderSwipes(
+        context: Context,
+        viewModel: LauncherViewModel,
+        binding: SheetAppEditBinding,
+        folder: LauncherItem,
+        isFolder: Boolean,
+        onEditSwipe: (com.supernova.launcher.gesture.SwipeDirection, onPicked: (String?) -> Unit) -> Unit
+    ) {
+        val live = viewModel.state.value.model.items.firstOrNull { it.id == folder.id } ?: folder
+        var swipeToOpen = live.swipeToOpen
+        val labels = mutableMapOf(
+            com.supernova.launcher.gesture.SwipeDirection.UP to live.swipeLabel,
+            com.supernova.launcher.gesture.SwipeDirection.DOWN to live.swipeLabelDown,
+            com.supernova.launcher.gesture.SwipeDirection.LEFT to live.swipeLabelLeft,
+            com.supernova.launcher.gesture.SwipeDirection.RIGHT to live.swipeLabelRight
+        )
+        val rows = mapOf(
+            com.supernova.launcher.gesture.SwipeDirection.UP to (binding.swipeUpRow to binding.swipeUpValue),
+            com.supernova.launcher.gesture.SwipeDirection.DOWN to (binding.swipeDownRow to binding.swipeDownValue),
+            com.supernova.launcher.gesture.SwipeDirection.LEFT to (binding.swipeLeftRow to binding.swipeLeftValue),
+            com.supernova.launcher.gesture.SwipeDirection.RIGHT to (binding.swipeRightRow to binding.swipeRightValue)
+        )
         fun renderSwipes() {
             val none = context.getString(R.string.swipe_none)
-            // While the switch is on the swipe up is the folder's own; the
-            // action it held is kept and comes back when the switch goes off.
-            binding.swipeUpValue.text = if (swipeToOpen) context.getString(R.string.open_folder) else upLabel ?: none
-            binding.swipeUpRow.isEnabled = !swipeToOpen
-            binding.swipeUpRow.alpha = if (swipeToOpen) DISABLED_ALPHA else 1f
-            binding.swipeDownValue.text = downLabel ?: none
+            rows.forEach { (dir, pair) ->
+                val isOpenUp = dir == com.supernova.launcher.gesture.SwipeDirection.UP && swipeToOpen
+                pair.second.text = if (isOpenUp) context.getString(R.string.open_folder) else labels[dir] ?: none
+                if (dir == com.supernova.launcher.gesture.SwipeDirection.UP) {
+                    pair.first.isEnabled = !swipeToOpen
+                    pair.first.alpha = if (swipeToOpen) DISABLED_ALPHA else 1f
+                }
+            }
         }
-        // A locked desktop keeps the name and icon editable but hides the
-        // swipe rows, as an app's Edit does.
         val swipeRows = if (viewModel.state.value.prefs.desktopLocked) View.GONE else View.VISIBLE
         binding.swipeToOpenRow.visibility = if (isFolder) swipeRows else View.GONE
-        binding.swipeUpRow.visibility = swipeRows
-        binding.swipeDownRow.visibility = swipeRows
+        rows.values.forEach { (row, _) -> row.visibility = swipeRows }
         binding.swipeToOpenSwitch.isChecked = swipeToOpen
         renderSwipes()
         binding.swipeToOpenRow.setOnClickListener { binding.swipeToOpenSwitch.toggle() }
@@ -83,35 +104,54 @@ object FolderEditSheet {
             viewModel.setFolderSwipeToOpen(folder.id, checked)
             renderSwipes()
         }
-        binding.swipeUpRow.setOnClickListener {
-            onEditSwipe(false) { picked -> upLabel = picked; renderSwipes() }
-        }
-        binding.swipeDownRow.setOnClickListener {
-            onEditSwipe(true) { picked -> downLabel = picked; renderSwipes() }
-        }
-
-        binding.cancelButton.setOnClickListener { dialog.dismiss() }
-        binding.saveButton.setOnClickListener {
-            val typed = binding.editLabel.text?.toString().orEmpty().trim()
-            if (typed != originalName) {
-                // A folder's name may be cleared; a shortcut keeps the one it
-                // has (renameShortcut).
-                if (isFolder) viewModel.renameFolder(folder.id, typed) else viewModel.renameShortcut(folder.id, typed)
-            }
-            val hideLabel = binding.hideLabelSwitch.isChecked
-            if (isFolder && hideLabel != folder.hideLabel) viewModel.setFolderHideLabel(folder.id, hideLabel)
-            if (icon.pack != originalPack || icon.name != originalIcon || icon.photo != originalPhoto) {
-                if (icon.photo != null) {
-                    viewModel.setFolderIcon(folder.id, null, null, icon.photo)
-                } else {
-                    viewModel.setFolderIcon(folder.id, icon.pack, icon.name)
+        rows.forEach { (dir, pair) ->
+            pair.first.setOnClickListener {
+                onEditSwipe(dir) { picked ->
+                    labels[dir] = picked
+                    renderSwipes()
                 }
             }
-            if (icon.savedRaw != originalRaw) viewModel.setFolderIconRaw(folder.id, icon.savedRaw)
-            dialog.dismiss()
         }
+    }
 
-        dialog.show()
+    @Suppress("LongParameterList")
+    private fun saveFolderEdits(
+        viewModel: LauncherViewModel,
+        binding: SheetAppEditBinding,
+        folder: LauncherItem,
+        isFolder: Boolean,
+        original: IconChoice,
+        icon: IconChoice
+    ) {
+        val typed = binding.editLabel.text?.toString().orEmpty().trim()
+        if (typed != folder.label) {
+            if (isFolder) viewModel.renameFolder(folder.id, typed) else viewModel.renameShortcut(folder.id, typed)
+        }
+        val hideLabel = binding.hideLabelSwitch.isChecked
+        if (isFolder && hideLabel != folder.hideLabel) viewModel.setFolderHideLabel(folder.id, hideLabel)
+        val locked = binding.folderLockedSwitch.isChecked
+        if (isFolder && locked != folder.locked) {
+            if (locked) {
+                viewModel.setFolderLocked(folder.id, true)
+            } else {
+                val context = binding.root.context
+                com.supernova.launcher.security.BiometricGate.authenticate(
+                    context = context,
+                    title = context.shownFolderName(folder.label),
+                    subtitle = context.getString(R.string.biometric_folder_subtitle),
+                    scopeKey = "folder:${folder.id}",
+                    required = true
+                ) { viewModel.setFolderLocked(folder.id, false) }
+            }
+        }
+        if (icon.pack != original.pack || icon.name != original.name || icon.photo != original.photo) {
+            if (icon.photo != null) {
+                viewModel.setFolderIcon(folder.id, null, null, icon.photo)
+            } else {
+                viewModel.setFolderIcon(folder.id, icon.pack, icon.name)
+            }
+        }
+        if (icon.savedRaw != original.raw) viewModel.setFolderIconRaw(folder.id, icon.savedRaw)
     }
 
     // A drawer folder's name and icon, opened from its Drawer groups page,
@@ -136,6 +176,8 @@ object FolderEditSheet {
         binding.swipeToOpenRow.visibility = View.GONE
         binding.swipeUpRow.visibility = View.GONE
         binding.swipeDownRow.visibility = View.GONE
+        binding.swipeLeftRow.visibility = View.GONE
+        binding.swipeRightRow.visibility = View.GONE
         bindIconRows(scope, viewModel, binding, icon, pickPhoto, viewModel.appsInGroup(group))
 
         binding.cancelButton.setOnClickListener { dialog.dismiss() }
@@ -171,12 +213,19 @@ object FolderEditSheet {
         binding.hideLabelRow.setOnClickListener { binding.hideLabelSwitch.toggle() }
     }
 
+    private fun bindFolderLocked(binding: SheetAppEditBinding, locked: Boolean) {
+        binding.folderLockedRow.visibility = View.VISIBLE
+        binding.folderLockedSwitch.isChecked = locked
+        binding.folderLockedRow.setOnClickListener { binding.folderLockedSwitch.toggle() }
+    }
+
     // A folder's sheet keeps its name, icon and swipe rows, and a placed one
     // gets Hide label back (bindHideLabel); the preview, style and shape are
     // an app's.
     private fun hideAppRows(binding: SheetAppEditBinding) {
         binding.previewCard.visibility = View.GONE
         binding.hideLabelRow.visibility = View.GONE
+        binding.folderLockedRow.visibility = View.GONE
         binding.shapeRow.visibility = View.GONE
         binding.variantRow.visibility = View.GONE
         binding.resetButton.visibility = View.GONE

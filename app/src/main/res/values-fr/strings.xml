@@ -540,6 +540,7 @@
     <string name="group_folders_header">Dossiers</string>
     <string name="group_empty">Vide</string>
     <string name="picker_tab_apps">Applis</string>
+    <string name="picker_open_app">Ouvrir l\'app</string>
     <string name="swipe_down_haptic">Retour haptique au balayage vers le bas</string>
     <string name="swipe_down_haptic_summary">Une vibration lorsque le balayage vers le bas ouvre les notifications</string>
     <string name="picker_tab_shortcuts">Raccourcis</string>
@@ -588,7 +589,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Aucun plantage n’est enregistré, mais le journal contient des problèmes dont l’appli s’est remise. Partagez-le avec le développeur si quelque chose ne fonctionne pas, puis effacez-le.</string>
     <string name="crash_log_share">Partager le journal des plantages</string>
-    <string name="crash_log_share_button">Partager</string>
     <string name="crash_log_clear">Effacer</string>
     <string name="crash_log_subject">Journal des plantages de Supernova</string>
     <string name="crash_log_share_failed">Impossible de partager le journal des plantages : %1$s</string>
@@ -887,6 +887,8 @@
     <string name="action_toggle_dock">Afficher/masquer le dock</string>
     <string name="action_jump_to_page">Aller à une page</string>
     <string name="action_desktop_previews">Aperçus des écrans</string>
+    <string name="action_open_wallpapers">Fonds d\'écran</string>
+    <string name="action_edit_home">Modifier l\'écran d\'accueil</string>
     <string name="action_open_feed">Page du flux</string>
     <string name="action_voice_search">Recherche vocale</string>
     <string name="action_private_space">Espace privé</string>

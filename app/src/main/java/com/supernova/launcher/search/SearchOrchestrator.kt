@@ -79,14 +79,21 @@ class SearchOrchestrator(
     private fun sectioned(results: List<SearchResult>): List<SearchResult> =
         results.sortedBy(::sectionRank)
 
-    private fun sectionRank(result: SearchResult): Int = when (result) {
-        is SearchResult.Calculation -> 0
-        is SearchResult.App -> 1
-        is SearchResult.Card -> 2
-        is SearchResult.Folder -> 3
-        is SearchResult.Shortcut -> 4
-        is SearchResult.Contact -> 5
-        is SearchResult.Web -> 6
-        is SearchResult.ProviderChips -> 7
+    private fun sectionRank(result: SearchResult): Int = SECTION_ORDER.indexOf(result::class)
+
+    private companion object {
+        // The display sections, top to bottom.
+        val SECTION_ORDER = listOf(
+            SearchResult.Calculation::class,
+            SearchResult.App::class,
+            SearchResult.Card::class,
+            SearchResult.Folder::class,
+            SearchResult.Shortcut::class,
+            SearchResult.Contact::class,
+            SearchResult.Setting::class,
+            SearchResult.SystemSetting::class,
+            SearchResult.Web::class,
+            SearchResult.ProviderChips::class
+        )
     }
 }

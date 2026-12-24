@@ -500,8 +500,13 @@ class SettingsPreviewView @JvmOverloads constructor(
             )
         }
         swipeIcon?.foreground = if (prefs.iconSwipeIndicator) {
+            val markColor = com.supernova.launcher.ui.SwipeIndicatorDrawable.color(
+                prefs, labelViews.firstOrNull()?.currentTextColor ?: 0, context
+            )
             com.supernova.launcher.ui.SwipeIndicatorDrawable(
-                resources.displayMetrics.density, labelViews.firstOrNull()?.currentTextColor ?: 0
+                resources.displayMetrics.density,
+                markColor,
+                com.supernova.launcher.gesture.BoundDirections(up = true, down = true)
             )
         } else {
             null

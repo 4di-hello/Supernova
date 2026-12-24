@@ -45,6 +45,9 @@ class ActionRunner(
         // The dock's middle page, the one Home brings back.
         fun showMainDockPage()
         fun showDesktopPreviews()
+        fun openWallpapers()
+        // The long-press edit mode of the home screen.
+        fun editHome()
         fun openFeed()
         // The private space card, grown out of anchor (the action's home
         // icon) or, with none, from the middle of the home screen.
@@ -87,6 +90,14 @@ class ActionRunner(
                 activity.startActivity(Intent(activity, SettingsActivity::class.java))
                 true
             }
+            GestureAction.OPEN_WALLPAPERS -> {
+                host.openWallpapers()
+                true
+            }
+            GestureAction.EDIT_HOME -> {
+                host.editHome()
+                true
+            }
             GestureAction.LOCK_SCREEN -> lockScreen()
             GestureAction.DEFAULT_PAGE -> {
                 val model = viewModel.state.value.model
@@ -124,6 +135,13 @@ class ActionRunner(
             GestureAction.LAUNCH_INTENT -> {
                 bound.payload?.let(host::launchIntentUri)
                 bound.payload != null
+            }
+            GestureAction.RUN_TASKER_TASK -> {
+                val name = bound.payload
+                if (name != null && !com.supernova.launcher.data.TaskerTasks.run(activity, name)) {
+                    Toast.makeText(activity, R.string.tasker_missing, Toast.LENGTH_SHORT).show()
+                }
+                name != null
             }
             GestureAction.TOGGLE_STATUS_BAR -> {
                 viewModel.set(Pref.hideStatusBar, !viewModel.state.value.prefs.hideStatusBar)

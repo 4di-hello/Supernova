@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. As in data_extraction_rules.xml, a backup only
+     end-to-end encrypted with the phone's screen lock. Every flag listed is
+     required at once, so a cable transfer, which isn't marked encrypted,
+     leaves the layout behind on these versions. -->
 <full-backup-content>
-    <include domain="file" path="datastore/supernova_store.preferences_pb" />
+    <include
+        domain="file"
+        path="datastore/supernova_store.preferences_pb"
+        requireFlags="clientSideEncryption" />
 </full-backup-content>

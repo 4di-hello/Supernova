@@ -118,6 +118,7 @@ class AppDrawerAdapter(
     private val displayItems = mutableListOf<Any>()
     private var query = ""
     private var iconScale = 1f
+    var searchTags: (LaunchableApp) -> List<String> = { emptyList() }
     private var showLabels = true
     private var labelPrefs: com.supernova.launcher.data.LauncherPrefs? = null
 
@@ -321,6 +322,11 @@ class AppDrawerAdapter(
         applyFilter()
     }
 
+    private val searchNames: (Entry) -> List<String> = { entry ->
+        val tags = searchTags(entry.app)
+        if (tags.isEmpty()) listOf(entry.lowerLabel) else listOf(entry.lowerLabel) + tags
+    }
+
     private fun applyFilter(replace: Boolean = false) {
         val oldItems = displayItems.toList()
         displayItems.clear()
@@ -341,8 +347,8 @@ class AppDrawerAdapter(
                 )
             }
         } else {
-            // Search shows apps only; folder contents are reachable by name.
-            displayItems.addAll(com.supernova.launcher.search.AppMatcher.filter(allEntries, query) { it.lowerLabel })
+            // Search shows apps only; folder contents are reachable by name or custom tags.
+            displayItems.addAll(com.supernova.launcher.search.AppMatcher.filterAny(allEntries, query, searchNames))
         }
         if (query.isBlank() && headerView != null && displayItems.isNotEmpty()) {
             displayItems.add(0, HeaderItem)

@@ -69,6 +69,11 @@ data class LauncherItem(
     // Swipe-down twin of swipeAction/swipeLabel; same encoding.
     val swipeActionDown: String? = null,
     val swipeLabelDown: String? = null,
+    // Swipe-left / swipe-right twins of swipeAction/swipeLabel; same encoding.
+    val swipeActionLeft: String? = null,
+    val swipeLabelLeft: String? = null,
+    val swipeActionRight: String? = null,
+    val swipeLabelRight: String? = null,
     // Folders only, "Swipe to open folder": a tap launches the first
     // app in the folder and a swipe up opens it. A swipe-up action the folder
     // holds is kept, unused, until this goes off again.
@@ -110,7 +115,15 @@ data class LauncherItem(
     // Folders only, Edit's Hide label: the icon shows no label. The name
     // stays, for the open folder, search and screen readers. Apps and
     // shortcuts keep theirs in appEdit and shortcutEdit.
-    val hideLabel: Boolean = false
+    val hideLabel: Boolean = false,
+    // Widgets only: optional stack grouping multiple widgets into one
+    // workspace slot, order within the stack, and optional "HH:MM-HH:MM"
+    // active time window for automatic surfacing.
+    val stackId: String? = null,
+    val stackIndex: Int = 0,
+    val stackSchedule: String? = null,
+    // Folders only: require biometric or device-credential unlock to open.
+    val locked: Boolean = false
 ) {
     // The label as drawn under the icon. A folder's hidden one is blank, not
     // gone, so it keeps its line and the icon stays level with its row.
@@ -135,12 +148,47 @@ data class AppOverride(
     val iconBase64: String? = null,
     // Per-app icon variant when no explicit icon is set: THEMED (system
     // monochrome) or ORIGINAL (the app's own icon, unshaped); null = default.
-    val iconVariant: String? = null
+    val iconVariant: String? = null,
+    // App-wide default swipes: every copy of this app on the home screen
+    // does them, in a direction it has no swipe of its own for
+    // (gesture/IconSwipe).
+    val swipeUp: String? = null,
+    val swipeUpLabel: String? = null,
+    val swipeDown: String? = null,
+    val swipeDownLabel: String? = null,
+    val swipeLeft: String? = null,
+    val swipeLeftLabel: String? = null,
+    val swipeRight: String? = null,
+    val swipeRightLabel: String? = null,
+    // Custom search keywords (comma, semicolon or newline separated) matched
+    // alongside the app's name in global and drawer search.
+    val searchTags: String? = null
 ) {
-    fun isEmpty(): Boolean =
-        customLabel == null && !hideLabel && iconShape == null &&
-            iconPackPackage == null && iconDrawableName == null && iconBase64 == null &&
-            iconVariant == null
+    fun hasSwipes(): Boolean =
+        swipeUp != null || swipeDown != null || swipeLeft != null || swipeRight != null
+
+    // Only the first MAX_SEARCH_TAG_CHARS count (the edit field's own limit),
+    // so a longer one from a backup costs no more to search through.
+    fun parsedSearchTags(): List<String> = searchTags
+        ?.take(MAX_SEARCH_TAG_CHARS)
+        ?.split(',', ';', '\n')
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
+
+    companion object {
+        // What the edit sheet's tag field takes (its maxLength).
+        const val MAX_SEARCH_TAG_CHARS = 200
+    }
+
+    private fun hasVisualEdits(): Boolean {
+        val hasLabelEdit = customLabel != null || hideLabel
+        val hasIconEdit = iconShape != null || iconPackPackage != null || iconDrawableName != null
+        val hasStyleEdit = iconBase64 != null || iconVariant != null
+        return hasLabelEdit || hasIconEdit || hasStyleEdit
+    }
+
+    fun isEmpty(): Boolean = !hasVisualEdits() && !hasSwipes() && searchTags.isNullOrBlank()
 }
 
 const val CURRENT_MODEL_VERSION = 6
@@ -158,7 +206,9 @@ data class LauncherModel(
     val feedCards: List<com.supernova.launcher.feed.FeedCard> = emptyList(),
     // The feed's card order, built-in cards included (feed/FeedOrder.kt);
     // empty = the order it always had. Default-supplied, so no migration.
-    val feedOrder: List<String> = emptyList()
+    val feedOrder: List<String> = emptyList(),
+    // Named focus profiles (Work, Weekend, etc.) hiding distracting apps.
+    val focusProfiles: List<FocusProfile> = emptyList()
 )
 
 @Serializable
@@ -368,6 +418,8 @@ data class LauncherPrefs(
     // is invisible without it, so it stays on by default; it only ever draws
     // on icons that actually carry one.
     val iconSwipeIndicator: Boolean = true,
+    // The mark's color; "" draws it in the label's (SwipeIndicatorDrawable).
+    val iconSwipeIndicatorColor: String = "",
     // Draw adaptive icons' monochrome layer, palette-tinted (API 33+).
     val themedIcons: Boolean = false,
     // Synthesize a monochrome layer for apps that ship none (D8). On, so
@@ -389,6 +441,9 @@ data class LauncherPrefs(
     val folderPreviewStyle: FolderPreviewStyle = FolderPreviewStyle.GRID,
     // Draw the first member large in the preview, remaining members small.
     val folderPrioritizeFirst: Boolean = false,
+    // The tiled previews show the folder's first apps in order, not the
+    // open window's top-left corner (FolderPreviewPick).
+    val folderPreviewInOrder: Boolean = false,
     // 0 = derive from member count.
     val folderColumns: Int = 0,
     val folderCloseOnLaunch: Boolean = true,
@@ -499,6 +554,12 @@ data class LauncherPrefs(
     val searchContactCards: Boolean = true,
     // Custom cards match by name and render as full cards in the results.
     val searchCards: Boolean = true,
+    // Supernova's own settings, from two letters typed on, open on the row
+    // found. On by default.
+    val searchSettings: Boolean = true,
+    // Android system settings screens (Wi-Fi, Bluetooth, Battery, etc.) from
+    // two letters typed on. On by default.
+    val searchSystemSettings: Boolean = true,
     val searchCalculator: Boolean = true,
     // Apps hidden from the drawer still turn up in search. Off by default.
     val searchHiddenApps: Boolean = false,
@@ -618,7 +679,23 @@ data class LauncherPrefs(
     // Export PNG in a desktop item's long-press menu.
     val labsExportPng: Boolean = false,
     // The grid pickers offer GridLimits' big sizes.
-    val labsBigGrid: Boolean = false
+    val labsBigGrid: Boolean = false,
+    // Scheduled automatic backups into a user-picked SAF folder (device-local
+    // folder URI lives in UsageStore so restoring on another phone stays clean).
+    val externalBackupInterval: ExternalBackupInterval = ExternalBackupInterval.OFF,
+    val externalBackupKeep: Int = 5,
+    // Active FocusProfile.id; "" = normal mode (no profile active).
+    val activeFocusProfile: String = "",
+    // Require biometric / device unlock before opening Hidden apps settings or
+    // unlocking a locked desktop layout.
+    val biometricLockHiddenApps: Boolean = false,
+    val biometricUnlockDesktop: Boolean = false,
+    // Offline At-a-Glance / Smartspace header (date, Breezy Weather local
+    // broadcast, CalendarContract, and active MediaSession). Off by default.
+    val smartspaceEnabled: Boolean = false,
+    val smartspaceShowWeather: Boolean = true,
+    val smartspaceShowCalendar: Boolean = true,
+    val smartspaceShowMedia: Boolean = true
 )
 
 object BadgeLimits {
@@ -700,7 +777,9 @@ data class DrawerGroup(
     // its id, so groups stored before ids keep the identity tabs hold them by.
     // "hide" comes last for a folder whose label is hidden, always after an id.
     fun encode(): String {
-        val base = "$name|${members.joinToString(",")}|$order|${type.name}|${if (smart) SMART_MARKER else ""}"
+        val safeName = encodeField(name)
+        val safeId = encodeField(id)
+        val base = "$safeName|${members.joinToString(",")}|$order|${type.name}|${if (smart) SMART_MARKER else ""}"
         val keep = when (keepInMain) {
             null -> ""
             true -> KEEP_MARKER
@@ -709,9 +788,9 @@ data class DrawerGroup(
         val raw = if (iconRaw) RAW_MARKER else ""
         val icon = "${iconPack.orEmpty()}|${iconName.orEmpty()}|$raw|${iconBase64.orEmpty()}"
         return when {
-            hideLabel -> "$base|$keep|$icon|$id|$HIDE_MARKER"
+            hideLabel -> "$base|$keep|$icon|$safeId|$HIDE_MARKER"
             // An id other than the name follows the segments before it.
-            id != name -> "$base|$keep|$icon|$id"
+            id != name -> "$base|$keep|$icon|$safeId"
             hasCustomIcon -> "$base|$keep|$icon"
             keepInMain == null -> base
             else -> "$base|$keep"
@@ -732,6 +811,7 @@ data class DrawerGroup(
         private const val RAW_MARKER = "raw"
         private const val HIDE_MARKER = "hide"
         private const val ID_PREFIX = "#"
+        private const val ESCAPED = '~'
 
         // A fresh id: "#" and 12 random hex digits, never a ',' or
         // '|'. A group named exactly that from before ids is not a concern.
@@ -740,9 +820,22 @@ data class DrawerGroup(
 
         private const val ID_LENGTH = 12
 
+        // '|' separates fields; values containing '|', '%', or leading '~' are
+        // stored behind '~' using percent-encoding, while ordinary names stay
+        // byte-for-byte compatible with older builds.
+        private fun encodeField(value: String): String =
+            if (value.any { it == '|' || it == '%' } || value.startsWith(ESCAPED)) {
+                ESCAPED + value.replace("%", "%25").replace("|", "%7C")
+            } else {
+                value
+            }
+
+        private fun decodeField(value: String): String =
+            if (value.startsWith(ESCAPED)) value.substring(1).replace("%7C", "|").replace("%25", "%") else value
+
         fun decode(raw: String): DrawerGroup? {
             val parts = raw.split('|')
-            val name = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return null
+            val name = parts.getOrNull(0)?.let(::decodeField)?.takeIf { it.isNotBlank() } ?: return null
             val members = parts.getOrNull(1).orEmpty()
                 .split(',')
                 .filter { it.isNotBlank() }
@@ -761,7 +854,7 @@ data class DrawerGroup(
                 iconName = parts.getOrNull(ICON_NAME_FIELD)?.ifEmpty { null },
                 iconBase64 = parts.getOrNull(ICON_PHOTO_FIELD)?.ifEmpty { null },
                 iconRaw = parts.getOrNull(ICON_RAW_FIELD) == RAW_MARKER,
-                id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name,
+                id = parts.getOrNull(ID_FIELD)?.let(::decodeField)?.takeIf { it.isNotBlank() } ?: name,
                 hideLabel = parts.getOrNull(HIDE_LABEL_FIELD) == HIDE_MARKER
             )
         }

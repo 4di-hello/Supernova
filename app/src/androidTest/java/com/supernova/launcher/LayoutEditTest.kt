@@ -32,6 +32,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeNotNull
@@ -218,7 +219,10 @@ class LayoutEditTest {
         assertEquals(files, graph.repository.autoBackups())
 
         val applied = graph.repository.importBackup(raw, installed, { _, _ -> false })
-        assertEquals(preview, applied)
+        // The same counts; only the real restore keeps the backup that undoes it.
+        assertNull(preview.undo)
+        assertNotNull(applied.undo)
+        assertEquals(preview, applied.copy(undo = null))
         assertEquals(listOf(kept.id), graph.repository.modelFlow.first().items.map { it.id })
     }
 

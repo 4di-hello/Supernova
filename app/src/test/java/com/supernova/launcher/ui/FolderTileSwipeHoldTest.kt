@@ -20,4 +20,23 @@ class FolderTileSwipeHoldTest {
     fun sidewaysMoveGoesBackToTheGridForPaging() {
         assertFalse(FolderTileSwipeHold.keeps(dx = -30f, dy = -10f, claimsUp = true, claimsDown = true))
     }
+
+    @Test
+    fun boundLeftOrRightStaysWithTileWhileUnboundSidewaysReleasesToPager() {
+        assertTrue(
+            FolderTileSwipeHold.keeps(
+                dx = -30f, dy = 5f, claimsUp = false, claimsDown = false, claimsLeft = true, claimsRight = false
+            )
+        )
+        assertFalse(
+            FolderTileSwipeHold.keeps(
+                dx = 30f, dy = 5f, claimsUp = false, claimsDown = false, claimsLeft = true, claimsRight = false
+            )
+        )
+        assertTrue(
+            FolderTileSwipeHold.keeps(
+                dx = 30f, dy = -5f, claimsUp = false, claimsDown = false, claimsLeft = false, claimsRight = true
+            )
+        )
+    }
 }

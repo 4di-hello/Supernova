@@ -555,6 +555,7 @@
     <string name="group_folders_header">Foldery</string>
     <string name="group_empty">Puste</string>
     <string name="picker_tab_apps">Aplikacje</string>
+    <string name="picker_open_app">Otwórz aplikację</string>
     <string name="swipe_down_haptic">Wibracje zwrotne przy przesunięciu w dół</string>
     <string name="swipe_down_haptic_summary">Krótkie kliknięcie wibracji, gdy przesunięcie w dół otwiera powiadomienia</string>
     <string name="picker_tab_shortcuts">Skróty</string>
@@ -605,7 +606,6 @@
     </plurals>
     <string name="crash_log_recovered_message">Nie zarejestrowano żadnych awarii, ale log zawiera problemy, z którymi aplikacja sobie poradziła. Jeśli coś nie działa, udostępnij go programiście, a następnie wyczyść.</string>
     <string name="crash_log_share">Udostępnij log błędów</string>
-    <string name="crash_log_share_button">Udostępnij</string>
     <string name="crash_log_clear">Wyczyść</string>
     <string name="crash_log_subject">Log błędów Supernova</string>
     <string name="crash_log_share_failed">Nie udało się udostępnić logu błędów: %1$s</string>
@@ -905,6 +905,8 @@
     <string name="action_toggle_dock">Przełącz widoczność docku</string>
     <string name="action_jump_to_page">Przejdź do strony</string>
     <string name="action_desktop_previews">Podgląd pulpitów</string>
+    <string name="action_open_wallpapers">Tapety</string>
+    <string name="action_edit_home">Edytuj ekran główny</string>
     <string name="action_open_feed">Strona kanału informacji</string>
     <string name="action_voice_search">Wyszukiwanie głosowe</string>
     <string name="action_private_space">Przestrzeń prywatna</string>

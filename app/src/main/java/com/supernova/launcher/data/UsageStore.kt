@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -40,7 +41,15 @@ object UsageKeys {
     // lose recency order).
     val searchRecents: Preferences.Key<String> = stringPreferencesKey("search_recents")
 
-    val all: List<Preferences.Key<*>> = listOf(launchCounts, recentLaunches, dockPageState, searchRecents)
+    // Device-local SAF tree URI and last-run timestamp for scheduled external
+    // auto-backups; never carried in exported backups.
+    val externalBackupTreeUri: Preferences.Key<String> = stringPreferencesKey("external_backup_tree_uri")
+    val externalBackupLastMs: Preferences.Key<Long> = longPreferencesKey("external_backup_last_ms")
+
+    val all: List<Preferences.Key<*>> = listOf(
+        launchCounts, recentLaunches, dockPageState, searchRecents,
+        externalBackupTreeUri, externalBackupLastMs
+    )
 }
 
 // An install from before the split holds these keys in the main store: they
