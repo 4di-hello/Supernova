@@ -271,25 +271,6 @@
                 android:text="@string/private_space_lock" />
         </LinearLayout>
 
-        <!-- The Work tab's pause button while work apps are on;
-             DrawerController shows it while that tab is selected. -->
-        <LinearLayout
-            android:id="@+id/drawerWorkBar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical|end"
-            android:minHeight="48dp"
-            android:orientation="horizontal"
-            android:paddingStart="@dimen/space_ml"
-            android:paddingEnd="@dimen/space_sm"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/drawerWorkTurnOff"
-                style="@style/DrawerPrivateButton"
-                android:text="@string/work_apps_turn_off" />
-        </LinearLayout>
-
         <!-- The top row of apps (drawerFrequentRow), with a short centred
              rule separating it from the list. DrawerController moves both
              into the list's header, the rule into DrawerSortBars' strip. -->
@@ -407,6 +388,25 @@
                 android:textSize="@dimen/text_display"
                 android:visibility="invisible" />
         </FrameLayout>
+
+        <!-- The Work tab's pause button while work apps are on; placed below
+             the list so switching to the Work tab does not shift apps down. -->
+        <LinearLayout
+            android:id="@+id/drawerWorkBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical|end"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_ml"
+            android:paddingEnd="@dimen/space_sm"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/drawerWorkTurnOff"
+                style="@style/DrawerPrivateButton"
+                android:text="@string/work_apps_turn_off" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- Drag drop targets (Remove or Cancel / App info / Uninstall). Kept VISIBLE at

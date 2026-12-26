@@ -934,12 +934,14 @@ class DrawerController(
     private var appliedListOnTop = false
 
     private fun applyInsetPadding() {
+        val sheet = binding.drawerSheet
         val rowBelowList = searchAtBottom && !searchRowLifted
+        val workBarVisible = binding.drawerWorkBar.visibility == View.VISIBLE
         val keyboardInset = if (rowBelowList) keyboardHeight else 0
         // A row resting at the bottom takes the navigation bar's inset itself,
         // unless the keyboard, which covers that bar, is under it.
         val rowOnNavBar = rowBelowList && keyboardInset == 0
-        val listInset = if (rowBelowList) 0 else barInsets.bottom
+        val listInset = if (rowBelowList || workBarVisible) 0 else barInsets.bottom
         val liftedRow = if (searchRowLifted) context.dp(SEARCH_ROW_HEIGHT_DP) else 0
         // The drawer's own padding settings: the sides pull the columns in,
         // top and bottom the rows (the share-out in refreshGridRows and the
@@ -947,7 +949,6 @@ class DrawerController(
         val prefs = viewModel.state.value.prefs
         val sidePad = context.dp(prefs.drawerPaddingH)
         val (topPad, bottomPad) = placeTabsInPadding(context.dp(prefs.drawerPaddingV))
-        val sheet = binding.drawerSheet
         // With nothing above it, the list runs up under the status bar and
         // comes to rest below it, as at the bottom (#513). Anything above the
         // list keeps the sheet's own room for the bar.
@@ -1002,6 +1003,16 @@ class DrawerController(
         )
         val tabsAtBottom = sheet.indexOfChild(binding.drawerTabs) == sheet.childCount - 1
         binding.drawerTabs.setPadding(0, 0, 0, if (tabsAtBottom) barInsets.bottom else 0)
+        applyWorkBarPadding(workBarVisible && sheet.indexOfChild(binding.drawerWorkBar) == sheet.childCount - 1)
+    }
+
+    private fun applyWorkBarPadding(onNavBar: Boolean) {
+        binding.drawerWorkBar.setPaddingRelative(
+            context.resources.getDimensionPixelSize(R.dimen.space_ml),
+            0,
+            context.resources.getDimensionPixelSize(R.dimen.space_sm),
+            if (onNavBar) barInsets.bottom else 0
+        )
     }
 
     // A tab bar at either end moves in with the apps (#353): the vertical
@@ -2409,16 +2420,20 @@ class DrawerController(
         )
     }
 
-    // The Work tab's controls: a button that pauses work apps above them,
-    // or, while they are paused, the card that turns them back on in their
-    // place.
+    // The Work tab's controls: a button that pauses work apps below them so
+    // switching onto the Work tab doesn't shift the app list down, or, while
+    // they are paused, the card that turns them back on in their place.
     private fun updateWorkViews() {
         val shown = WorkTabView.of(
             onWorkTab = selectedTab === WorkTab,
             searching = searchingExternally,
             paused = viewModel.workPaused()
         )
-        binding.drawerWorkBar.visibility = if (shown == WorkTabView.PAUSE_BUTTON) View.VISIBLE else View.GONE
+        val bar = if (shown == WorkTabView.PAUSE_BUTTON) View.VISIBLE else View.GONE
+        if (binding.drawerWorkBar.visibility != bar) {
+            binding.drawerWorkBar.visibility = bar
+            applyInsetPadding()
+        }
         val card = if (shown == WorkTabView.PAUSED_CARD) View.VISIBLE else View.GONE
         if (binding.drawerWorkPaused.visibility != card) {
             binding.drawerWorkPaused.visibility = card
