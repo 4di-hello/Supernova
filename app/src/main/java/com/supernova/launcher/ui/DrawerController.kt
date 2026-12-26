@@ -936,12 +936,13 @@ class DrawerController(
     private fun applyInsetPadding() {
         val sheet = binding.drawerSheet
         val rowBelowList = searchAtBottom && !searchRowLifted
-        val workBarVisible = binding.drawerWorkBar.visibility == View.VISIBLE
+        val workBarOnNavBar = binding.drawerWorkBar.visibility == View.VISIBLE &&
+            sheet.indexOfChild(binding.drawerWorkBar) == sheet.childCount - 1
         val keyboardInset = if (rowBelowList) keyboardHeight else 0
         // A row resting at the bottom takes the navigation bar's inset itself,
         // unless the keyboard, which covers that bar, is under it.
         val rowOnNavBar = rowBelowList && keyboardInset == 0
-        val listInset = if (rowBelowList || workBarVisible) 0 else barInsets.bottom
+        val listInset = if (rowBelowList || workBarOnNavBar) 0 else barInsets.bottom
         val liftedRow = if (searchRowLifted) context.dp(SEARCH_ROW_HEIGHT_DP) else 0
         // The drawer's own padding settings: the sides pull the columns in,
         // top and bottom the rows (the share-out in refreshGridRows and the
@@ -1003,7 +1004,7 @@ class DrawerController(
         )
         val tabsAtBottom = sheet.indexOfChild(binding.drawerTabs) == sheet.childCount - 1
         binding.drawerTabs.setPadding(0, 0, 0, if (tabsAtBottom) barInsets.bottom else 0)
-        applyWorkBarPadding(workBarVisible && sheet.indexOfChild(binding.drawerWorkBar) == sheet.childCount - 1)
+        applyWorkBarPadding(workBarOnNavBar)
     }
 
     private fun applyWorkBarPadding(onNavBar: Boolean) {
@@ -3581,14 +3582,28 @@ class DrawerController(
     // The height the rows share out. A keyboard pushing the list up (a
     // search field at the bottom, or the lifted row before API 30) shrank
     // every row while it showed, and they stayed shrunk once it went
-    // (#268): the rows take the height the list has without it.
+    // (#268): the rows take the height the list has without it. The bottom
+    // Work tab bar is added back too, so switching onto the Work tab keeps
+    // every row at the same height instead of jumping icons upward.
     private fun gridRowsHeight(): Int {
         val recycler = binding.drawerRecycler
-        val laidOut = recycler.height - recycler.paddingTop - recycler.paddingBottom
+        val laidOut = recycler.height - recycler.paddingTop - recycler.paddingBottom + workBarGridInsetPx()
         gridInnerHeightPx = laidOut
         val keyboardUp = imeVisible || keyboardHeight > 0 || searchRowLifted
         if (!keyboardUp && laidOut > 0) keyboardFreeHeightPx = laidOut
         return if (keyboardUp && keyboardFreeHeightPx > 0) keyboardFreeHeightPx else laidOut
+    }
+
+    // Net vertical height taken by the visible Work bar beyond the nav-bar
+    // inset it absorbed from the list; uses measuredHeight because recycler's
+    // layout listener runs before the sibling bar's first layout pass.
+    private fun workBarGridInsetPx(): Int {
+        val bar = binding.drawerWorkBar
+        return if (bar.visibility == View.VISIBLE && bar.measuredHeight > 0) {
+            (bar.measuredHeight - bar.paddingBottom).coerceAtLeast(0)
+        } else {
+            0
+        }
     }
 
     // The list's height inside its padding when refreshGridRows last ran,
@@ -3603,7 +3618,7 @@ class DrawerController(
     private fun watchGridHeight() {
         val recycler = binding.drawerRecycler
         recycler.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val inner = recycler.height - recycler.paddingTop - recycler.paddingBottom
+            val inner = recycler.height - recycler.paddingTop - recycler.paddingBottom + workBarGridInsetPx()
             if (inner > 0 && inner != gridInnerHeightPx && currentStyle == DrawerStyle.VERTICAL_GRID) {
                 gridInnerHeightPx = inner
                 recycler.post { refreshGridRows(viewModel.state.value.prefs) }
