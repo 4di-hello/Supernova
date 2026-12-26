@@ -67,17 +67,16 @@ class SettingsPreviewView @JvmOverloads constructor(
     // so the pinned card shows that one colour rather than a strip of it on
     // the card's (SettingsActivity sizes the card around them).
     val fillsPane: Boolean
-        get() = kind == PreviewKind.DRAWER || kind == PreviewKind.DRAWER_SEARCH_BAR || kind == PreviewKind.DOCK ||
-            (kind == PreviewKind.SEARCH && searchFillsScreen)
+        get() = kind in FILLS_PANE_KINDS || (kind == PreviewKind.SEARCH && searchFillsScreen)
 
     // The full-screen search window, which paints the whole card rather
     // than sitting in it with a band of the card above and below (#334).
     private var searchFillsScreen = false
 
-    // The dock's card is as tall as the dock and a strip of wallpaper above
-    // it, not the card's usual minimum, which left most of it empty (#334).
+    // The dock's and Settings' cards hug their own content rather than the
+    // card's usual minimum, which left extra empty space (#334).
     val keepsPaneHeight: Boolean
-        get() = fillsPane && kind != PreviewKind.DOCK
+        get() = fillsPane && kind != PreviewKind.DOCK && kind != PreviewKind.SETTINGS
 
     private val iconViews = mutableListOf<PreviewIcon>()
     // The drawer's and the dock's icon size bars tick this view as they move
@@ -174,6 +173,9 @@ class SettingsPreviewView @JvmOverloads constructor(
             PreviewKind.SEARCH -> buildSearch(prefs, viewModel)
             PreviewKind.SEARCH_BAR -> buildSearchBar(prefs)
             PreviewKind.DRAWER_SEARCH_BAR -> buildDrawerField(prefs)
+            PreviewKind.POPUP -> buildPopup(prefs, viewModel)
+            PreviewKind.CARDS -> buildCards(prefs, viewModel)
+            PreviewKind.SETTINGS -> buildSettings(prefs)
         }
         tick(prefs)
     }
@@ -203,8 +205,48 @@ class SettingsPreviewView @JvmOverloads constructor(
                 searchBar?.apply(config, surface)
             }
             PreviewKind.DRAWER_SEARCH_BAR -> styleDrawerField(prefs)
-            null -> Unit
+            PreviewKind.CARDS -> com.supernova.launcher.ui.theme.SurfaceShapes.setColor(
+                surfaceBg, withAlpha(storedAlpha(prefs, SurfaceId.CARDS) ?: 1f)
+            )
+            PreviewKind.POPUP, PreviewKind.SETTINGS, null -> Unit
         }
+    }
+
+    private fun buildPopup(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
+        val apps = sampleApps(viewModel, POPUP_SAMPLE_APPS)
+        val holder = FitWidthFrame(context, keepsHeight = false).apply {
+            addView(popupPreview(prefs, apps))
+        }
+        addView(
+            holder,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
+                val pad = dp(STYLE_PREVIEW_INSET_DP)
+                setMargins(pad, 0, pad, 0)
+            }
+        )
+    }
+
+    private fun buildCards(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
+        val resolved = Styles.resolve(context, prefs).of(SurfaceId.CARDS)
+        surfaceRgb = resolved.surface and 0xFFFFFF
+        val preview = StyleSurfacePreviews.card(context, resolved, sampleApps(viewModel, POPUP_SAMPLE_APPS))
+        surfaceBg = preview.background
+        addView(
+            preview.view,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL).apply {
+                val pad = dp(STYLE_PREVIEW_INSET_DP)
+                setMargins(pad, 0, pad, 0)
+            }
+        )
+    }
+
+    private fun buildSettings(prefs: LauncherPrefs) {
+        val resolved = Styles.resolve(context, prefs).of(SurfaceId.SETTINGS)
+        background = surfaceDrawable(resolved, 0f)
+        addView(
+            StyleSurfacePreviews.settings(context, resolved),
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL)
+        )
     }
 
     // The prefs the Home strip was last fitted for, refitted once the strip
@@ -1795,5 +1837,13 @@ class SettingsPreviewView @JvmOverloads constructor(
         // of the row.
         const val ICON_ROW_APPS = 3
         const val ICON_ROW_POPUP_WEIGHT = 1.2f
+        // Previews that paint the whole pinned card edge to edge.
+        val FILLS_PANE_KINDS = setOf(
+            PreviewKind.DRAWER, PreviewKind.DRAWER_SEARCH_BAR, PreviewKind.DOCK, PreviewKind.SETTINGS
+        )
+        // Sample apps shown inside the Style picker's Popup and Cards previews,
+        // and the horizontal inset keeping floating previews off the card's edge.
+        const val POPUP_SAMPLE_APPS = 2
+        const val STYLE_PREVIEW_INSET_DP = 12
     }
 }

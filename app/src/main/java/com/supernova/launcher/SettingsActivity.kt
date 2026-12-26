@@ -522,10 +522,8 @@ class SettingsActivity : AppCompatActivity() {
             editSearchUrl = ::promptSearchUrl,
             openStylePicker = { surfaceId ->
                 stylePickerSurface = surfaceId
-                if (StylePickerSheet.previewKind(surfaceId) != null) {
-                    binding.settingsAppBar.setExpanded(true, false)
-                    bindPreviewPane(currentSection)
-                }
+                binding.settingsAppBar.setExpanded(true, false)
+                bindPreviewPane(currentSection)
                 StylePickerSheet.show(this, viewModel, surfaceId, stylePreviewHost) {
                     styleSheetLayoutListener?.let { binding.previewFrame.removeOnLayoutChangeListener(it) }
                     styleSheetLayoutListener = null
@@ -2726,7 +2724,8 @@ class SettingsActivity : AppCompatActivity() {
 
         private val WALLPAPER_PREVIEWS = setOf(
             PreviewKind.HOME, PreviewKind.SEARCH_BAR, PreviewKind.DRAWER,
-            PreviewKind.DOCK, PreviewKind.SEARCH, PreviewKind.DRAWER_SEARCH_BAR
+            PreviewKind.DOCK, PreviewKind.SEARCH, PreviewKind.DRAWER_SEARCH_BAR,
+            PreviewKind.POPUP, PreviewKind.CARDS
         )
 
         // Corner radius stepper increment in the custom shape editor.

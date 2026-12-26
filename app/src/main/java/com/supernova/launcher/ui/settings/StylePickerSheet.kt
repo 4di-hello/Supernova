@@ -81,16 +81,18 @@ object StylePickerSheet {
         fun attachStyleSheet(dialog: com.google.android.material.bottomsheet.BottomSheetDialog)
     }
 
-    // Surfaces that have a real SettingsPreviewView (wallpaper + icons/chrome)
-    // shown above the Style sheet; Popup, Cards and Settings keep the strip.
-    fun previewKind(surfaceId: SurfaceId): PreviewKind? = when (surfaceId) {
+    // Every Style surface maps to its own live SettingsPreviewView shown above
+    // the un-dimmed Style sheet; callers without a PreviewHost keep the strip.
+    fun previewKind(surfaceId: SurfaceId): PreviewKind = when (surfaceId) {
         SurfaceId.HOME -> PreviewKind.HOME
         SurfaceId.DRAWER -> PreviewKind.DRAWER
         SurfaceId.DOCK -> PreviewKind.DOCK
         SurfaceId.FOLDER -> PreviewKind.FOLDER
         SurfaceId.SEARCH_BAR -> PreviewKind.SEARCH_BAR
         SurfaceId.DRAWER_SEARCH_BAR -> PreviewKind.DRAWER_SEARCH_BAR
-        SurfaceId.POPUP, SurfaceId.CARDS, SurfaceId.SETTINGS -> null
+        SurfaceId.POPUP -> PreviewKind.POPUP
+        SurfaceId.CARDS -> PreviewKind.CARDS
+        SurfaceId.SETTINGS -> PreviewKind.SETTINGS
     }
 
     private var nextPreviewHost: PreviewHost? = null
@@ -112,7 +114,6 @@ object StylePickerSheet {
         dialog.setContentView(binding.root)
 
         val previewHost = nextPreviewHost.also { nextPreviewHost = null }
-            ?.takeIf { previewKind(surfaceId) != null }
         if (previewHost != null) {
             binding.stripSurface.isVisible = false
             dialog.window?.setDimAmount(0f)

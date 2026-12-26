@@ -50,8 +50,8 @@ class SurfaceBlurTest {
         assertEquals(PreviewKind.FOLDER, StylePickerSheet.previewKind(SurfaceId.FOLDER))
         assertEquals(PreviewKind.SEARCH_BAR, StylePickerSheet.previewKind(SurfaceId.SEARCH_BAR))
         assertEquals(PreviewKind.DRAWER_SEARCH_BAR, StylePickerSheet.previewKind(SurfaceId.DRAWER_SEARCH_BAR))
-        assertEquals(null, StylePickerSheet.previewKind(SurfaceId.POPUP))
-        assertEquals(null, StylePickerSheet.previewKind(SurfaceId.CARDS))
-        assertEquals(null, StylePickerSheet.previewKind(SurfaceId.SETTINGS))
+        assertEquals(PreviewKind.POPUP, StylePickerSheet.previewKind(SurfaceId.POPUP))
+        assertEquals(PreviewKind.CARDS, StylePickerSheet.previewKind(SurfaceId.CARDS))
+        assertEquals(PreviewKind.SETTINGS, StylePickerSheet.previewKind(SurfaceId.SETTINGS))
     }
 }
