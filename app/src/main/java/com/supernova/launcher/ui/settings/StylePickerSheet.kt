@@ -75,10 +75,49 @@ object StylePickerSheet {
         return com.supernova.launcher.data.IconGlass.fromName(glass) != com.supernova.launcher.data.IconGlass.OFF
     }
 
+    interface PreviewHost {
+        fun onStyleTracking(tracking: Boolean)
+        fun onStylePreview(prefs: com.supernova.launcher.data.LauncherPrefs, rebind: Boolean)
+        fun attachStyleSheet(dialog: com.google.android.material.bottomsheet.BottomSheetDialog)
+    }
+
+    // Surfaces that have a real SettingsPreviewView (wallpaper + icons/chrome)
+    // shown above the Style sheet; Popup, Cards and Settings keep the strip.
+    fun previewKind(surfaceId: SurfaceId): PreviewKind? = when (surfaceId) {
+        SurfaceId.HOME -> PreviewKind.HOME
+        SurfaceId.DRAWER -> PreviewKind.DRAWER
+        SurfaceId.DOCK -> PreviewKind.DOCK
+        SurfaceId.FOLDER -> PreviewKind.FOLDER
+        SurfaceId.SEARCH_BAR -> PreviewKind.SEARCH_BAR
+        SurfaceId.DRAWER_SEARCH_BAR -> PreviewKind.DRAWER_SEARCH_BAR
+        SurfaceId.POPUP, SurfaceId.CARDS, SurfaceId.SETTINGS -> null
+    }
+
+    private var nextPreviewHost: PreviewHost? = null
+
+    fun show(
+        context: Context,
+        viewModel: LauncherViewModel,
+        surfaceId: SurfaceId,
+        previewHost: PreviewHost?,
+        onDismiss: () -> Unit = {}
+    ): Dialog {
+        nextPreviewHost = previewHost
+        return show(context, viewModel, surfaceId, onDismiss)
+    }
+
     fun show(context: Context, viewModel: LauncherViewModel, surfaceId: SurfaceId, onDismiss: () -> Unit = {}): Dialog {
         val binding = SheetStylePickerBinding.inflate(LayoutInflater.from(context))
         val dialog = com.supernova.launcher.ui.Sheets.open(context)
         dialog.setContentView(binding.root)
+
+        val previewHost = nextPreviewHost.also { nextPreviewHost = null }
+            ?.takeIf { previewKind(surfaceId) != null }
+        if (previewHost != null) {
+            binding.stripSurface.isVisible = false
+            dialog.window?.setDimAmount(0f)
+            previewHost.attachStyleSheet(dialog)
+        }
 
         val prefs = viewModel.state.value.prefs
         val fallbackSeed = ThemeEngine.accentColor(context, prefs)
@@ -133,23 +172,36 @@ object StylePickerSheet {
             }
         }
 
+        val hasBlur = SurfaceBlur.isSupported(context, surfaceId)
+
+        fun candidatePrefs(): com.supernova.launcher.data.LauncherPrefs {
+            var base = viewModel.state.value.prefs
+            if (SurfaceOpacity.handles(surfaceId)) {
+                base = SurfaceOpacity.preview(base, surfaceId, binding.opacitySeek.progress)
+            }
+            if (hasBlur) {
+                base = SurfaceBlur.preview(base, surfaceId, binding.blurSeek.progress)
+            }
+            if (home) {
+                base = base.copy(
+                    labelColor = labelColor?.let { String.format(java.util.Locale.ROOT, "#%08X", it) }.orEmpty()
+                )
+            }
+            return base.copy(styleConfig = config.with(surfaceId, style).encode())
+        }
+
         // Styles memoizes on the config string, so resolving a candidate
         // copy is how the strip previews the edit end to end.
         // The Dock's and drawer's opacity is a pref, not the style: the
         // bar's position stands in for the write still on its way.
-        fun resolvedNow(): com.supernova.launcher.ui.theme.ResolvedSurface {
-            val base = if (SurfaceOpacity.handles(surfaceId)) {
-                SurfaceOpacity.preview(prefs, surfaceId, binding.opacitySeek.progress)
-            } else {
-                prefs
-            }
-            return Styles.resolve(
-                context, base.copy(styleConfig = config.with(surfaceId, style).encode())
-            ).of(surfaceId)
-        }
+        fun resolvedNow(): com.supernova.launcher.ui.theme.ResolvedSurface =
+            Styles.resolve(context, candidatePrefs()).of(surfaceId)
 
-        fun renderStrip() {
-            val resolved = resolvedNow()
+        fun renderStrip(rebind: Boolean = true) {
+            val candidate = candidatePrefs()
+            previewHost?.onStylePreview(candidate, rebind)
+            if (previewHost != null) return
+            val resolved = Styles.resolve(context, candidate).of(surfaceId)
             binding.stripSurface.background = SurfaceShapes.background(
                 resolved.surface,
                 resolved.cornerRadiiDp?.let { dpArr -> FloatArray(4) { dpArr[it] * density } },
@@ -279,12 +331,15 @@ object StylePickerSheet {
         Steppers.hold(binding.contrastDown, { stepContrast(-CONTRAST_STEP) }, { persist() })
         Steppers.hold(binding.contrastUp, { stepContrast(CONTRAST_STEP) }, { persist() })
 
+        fun renderBlur() = updateBlurRow(context, binding, hasBlur && slot == Slot.SURFACE)
+
         // The shared label color has its own opacity. Other surfaces draw
         // Text and Accent solid (#611).
         var hasOpacity = surfaceId in OPACITY_SURFACES
         fun renderOpacity() {
             binding.opacityRow.isVisible = hasOpacity && (slot == Slot.SURFACE || editingLabels())
             if (home) renderHomeOpacity()
+            renderBlur()
         }
 
         fun selectSlot(target: Slot) {
@@ -313,6 +368,11 @@ object StylePickerSheet {
                     SurfaceOpacity.setPref(viewModel, surfaceId, percent)
                     binding.opacitySeek.progress = percent
                 }
+                if (hasBlur) {
+                    val defaultBlur = SurfaceBlur.defaultPercent(surfaceId)
+                    binding.blurSeek.progress = defaultBlur
+                    SurfaceBlur.set(viewModel, surfaceId, defaultBlur)
+                }
             }
             onPick(ColorSpec())
             renderContrast()
@@ -325,6 +385,8 @@ object StylePickerSheet {
                 binding.opacitySeek.progress = shown
                 binding.opacityValue.text = context.getString(R.string.opacity_percent, shown)
             }
+            renderBlur()
+            renderStrip()
         }
 
         fun applyOpacity(percent: Int) {
@@ -341,6 +403,7 @@ object StylePickerSheet {
                 style = style.copy(alpha = percent / 100f)
             }
             persist()
+            renderBlur()
             renderStrip()
         }
 
@@ -357,6 +420,7 @@ object StylePickerSheet {
             }
         }
         dialog.setOnDismissListener {
+            previewHost?.onStyleTracking(false)
             if (binding.root.removeCallbacks(persistLater)) persist()
             custom.remember()
             onDismiss()
@@ -379,27 +443,53 @@ object StylePickerSheet {
 
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                     binding.opacityValue.text = context.getString(R.string.opacity_percent, progress)
-                    if (editingLabels()) binding.stripText.setTextColor(labelAtOpacity(progress))
+                    renderBlur()
+                    if (editingLabels()) {
+                        if (fromUser) labelColor = labelAtOpacity(progress)
+                        binding.stripText.setTextColor(labelAtOpacity(progress))
+                    } else if (!shared && fromUser) {
+                        style = style.copy(alpha = progress / FULL_OPACITY.toFloat())
+                    }
                     // Keyboard and accessibility actions have no touch release.
-                    if (fromUser && !dragging) applyOpacity(progress)
+                    if (fromUser && !dragging) applyOpacity(progress) else if (fromUser) renderStrip(rebind = false)
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBar) {
                     dragging = true
+                    previewHost?.onStyleTracking(true)
                 }
 
                 override fun onStopTrackingTouch(seekBar: SeekBar) {
                     dragging = false
                     applyOpacity(seekBar.progress)
+                    previewHost?.onStyleTracking(false)
                 }
             })
             // A percent a tap, or held; the bar's own listener keeps the
             // label, and the write waits for the press to end.
             nameSteppers(context, binding.opacityDown, binding.opacityUp, R.string.style_opacity)
             val settleOpacity = { applyOpacity(binding.opacitySeek.progress) }
-            val previewOpacity = { if (!editingLabels()) renderStrip() }
+            val previewOpacity = {
+                val p = binding.opacitySeek.progress
+                if (editingLabels()) {
+                    labelColor = labelAtOpacity(p)
+                } else if (!shared) {
+                    style = style.copy(alpha = p / FULL_OPACITY.toFloat())
+                }
+                renderBlur()
+                renderStrip(rebind = false)
+            }
             Steppers.bar(binding.opacityDown, binding.opacitySeek, -1, settleOpacity, previewOpacity)
             Steppers.bar(binding.opacityUp, binding.opacitySeek, 1, settleOpacity, previewOpacity)
+        }
+
+        if (hasBlur) {
+            wireBlurRow(
+                context, binding, surfaceId, SurfaceBlur.effective(prefs, surfaceId),
+                onTracking = { previewHost?.onStyleTracking(it) },
+                onPreview = { renderStrip(rebind = false) },
+                onCommit = { SurfaceBlur.set(viewModel, surfaceId, it) }
+            )
         }
 
         if (home) {
@@ -423,6 +513,59 @@ object StylePickerSheet {
         showCustom()
         dialog.show()
         return dialog
+    }
+
+    private fun updateBlurRow(context: Context, binding: SheetStylePickerBinding, visible: Boolean) {
+        binding.blurRow.isVisible = visible
+        if (!visible) return
+        val opaque = binding.opacitySeek.progress >= FULL_OPACITY
+        binding.blurSeek.isEnabled = !opaque
+        binding.blurDown.isEnabled = !opaque
+        binding.blurUp.isEnabled = !opaque
+        binding.blurRow.alpha = if (opaque) DISABLED_ALPHA else 1f
+        val value = binding.blurSeek.progress
+        binding.blurValue.text = if (value == 0) {
+            context.getString(R.string.mode_off)
+        } else {
+            context.getString(R.string.opacity_percent, value)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun wireBlurRow(
+        context: Context,
+        binding: SheetStylePickerBinding,
+        surfaceId: SurfaceId,
+        initial: Int,
+        onTracking: (Boolean) -> Unit,
+        onPreview: () -> Unit,
+        onCommit: (Int) -> Unit
+    ) {
+        val label = SurfaceBlur.labelRes(surfaceId)
+        binding.blurLabel.setText(label)
+        binding.blurSeek.max = Pref.BG_BLUR_MAX
+        binding.blurSeek.progress = initial
+        binding.blurSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                binding.blurValue.text = if (progress == 0) {
+                    context.getString(R.string.mode_off)
+                } else {
+                    context.getString(R.string.opacity_percent, progress)
+                }
+                if (fromUser) onPreview()
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar) = onTracking(true)
+
+            override fun onStopTrackingTouch(seekBar: SeekBar) {
+                onCommit(seekBar.progress)
+                onTracking(false)
+            }
+        })
+        nameSteppers(context, binding.blurDown, binding.blurUp, label)
+        val settle = { onCommit(binding.blurSeek.progress) }
+        Steppers.bar(binding.blurDown, binding.blurSeek, -BLUR_STEP, settle, onPreview)
+        Steppers.bar(binding.blurUp, binding.blurSeek, BLUR_STEP, settle, onPreview)
     }
 
     // A stepper pair read out as the bar it belongs to.
@@ -537,6 +680,8 @@ object StylePickerSheet {
     private const val CUSTOM_SAVE_DELAY_MS = 300L
     private const val SWATCH_DP = 40
     private const val CONTRAST_STEP = 5
+    private const val BLUR_STEP = 5
+    private const val DISABLED_ALPHA = 0.45f
     private const val FULL_OPACITY = 100
     private const val ALPHA_SHIFT = 24
     private const val ALPHA_MAX = 255

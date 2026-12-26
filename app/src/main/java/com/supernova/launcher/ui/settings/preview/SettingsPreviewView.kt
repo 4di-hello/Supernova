@@ -372,10 +372,23 @@ class SettingsPreviewView @JvmOverloads constructor(
         val radiusPx = radius * resources.displayMetrics.density
         (folderCardBg as? GradientDrawable)?.cornerRadius = radiusPx
         // Glass in place of the colour, as the window wears it.
+        updateFolderCardBg(prefs, glass, radiusPx)
+    }
+
+    private fun updateFolderCardBg(
+        prefs: LauncherPrefs,
+        glass: com.supernova.launcher.data.PaneGlass?,
+        radiusPx: Float
+    ) {
         val card = folderCard ?: return
         val current = card.background as? com.supernova.launcher.ui.GlassPillDrawable
         when {
-            glass == null -> if (card.background !== folderCardBg) card.background = folderCardBg
+            glass == null -> {
+                com.supernova.launcher.ui.theme.SurfaceShapes.setColor(
+                    folderCardBg, withAlpha(storedAlpha(prefs, SurfaceId.FOLDER) ?: 1f)
+                )
+                if (card.background !== folderCardBg) card.background = folderCardBg
+            }
             current?.pane != glass || current.radius != radiusPx ->
                 card.background = com.supernova.launcher.ui.GlassPillDrawable(
                     glass, radiusPx,

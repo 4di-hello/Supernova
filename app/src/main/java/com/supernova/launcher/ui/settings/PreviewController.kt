@@ -36,8 +36,19 @@ class PreviewController(private val viewModel: LauncherViewModel) {
     // For a bar that isn't a Slider row of its own (the Label card's size).
     fun onTick(transform: ((LauncherPrefs, Int) -> LauncherPrefs)?, value: Int) {
         if (transform == null) return
-        val prefs = transform(latestPrefs, value)
+        previewTick(transform(latestPrefs, value))
+    }
+
+    // Live uncommitted preview update (e.g. StylePickerSheet sliders).
+    fun previewTick(prefs: LauncherPrefs) {
         attached?.tick(prefs)
         attachedKind?.let { onShown?.invoke(it, prefs) }
+    }
+
+    // Full rebind for style/color changes while a sheet is open over the preview.
+    fun previewBind(prefs: LauncherPrefs) {
+        val kind = attachedKind ?: return
+        attached?.bind(kind, prefs, viewModel)
+        onShown?.invoke(kind, prefs)
     }
 }

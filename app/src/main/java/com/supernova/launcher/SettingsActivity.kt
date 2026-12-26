@@ -178,7 +178,9 @@ class SettingsActivity : AppCompatActivity() {
     private var appliedAccent: Int = 0
     // Likewise the Settings style's Text (#281), null when unset.
     private var appliedText: Int? = null
-    private var stylePickerOpen = false
+    private var stylePickerSurface: SurfaceId? = null
+    private val stylePickerOpen: Boolean get() = stylePickerSurface != null
+    private var styleSheetLayoutListener: View.OnLayoutChangeListener? = null
 
     // Header search over the whole catalogue; the index resolves lazily on
     // first activation so plain settings visits never build it.
@@ -519,9 +521,17 @@ class SettingsActivity : AppCompatActivity() {
             openPaletteDialog = ::showPaletteSourcePicker,
             editSearchUrl = ::promptSearchUrl,
             openStylePicker = { surfaceId ->
-                stylePickerOpen = true
-                StylePickerSheet.show(this, viewModel, surfaceId) {
-                    stylePickerOpen = false
+                stylePickerSurface = surfaceId
+                if (StylePickerSheet.previewKind(surfaceId) != null) {
+                    binding.settingsAppBar.setExpanded(true, false)
+                    bindPreviewPane(currentSection)
+                }
+                StylePickerSheet.show(this, viewModel, surfaceId, stylePreviewHost) {
+                    styleSheetLayoutListener?.let { binding.previewFrame.removeOnLayoutChangeListener(it) }
+                    styleSheetLayoutListener = null
+                    stylePickerSurface = null
+                    previews.isTracking = false
+                    bindPreviewPane(currentSection)
                     recreateForAccent(viewModel.state.value.prefs)
                 }
             },
@@ -1132,10 +1142,11 @@ class SettingsActivity : AppCompatActivity() {
         ROOT_SECTIONS[sectionTitle]?.first ?: 0
 
     // Blur where the preview shows the drawer's surface on the wallpaper:
-    // the drawer itself, and the search window that wears it.
+    // the drawer itself, its search bar, and the search window that wears it.
     private fun showPreviewBlur(kind: PreviewKind, prefs: LauncherPrefs) {
         previewBlur.setStrength(prefs.drawerBgBlur, opaque = SurfaceOpacity.isOpaque(prefs, SurfaceId.DRAWER))
-        previewNeedsBlur = kind == PreviewKind.DRAWER || kind == PreviewKind.SEARCH
+        previewNeedsBlur = kind == PreviewKind.DRAWER || kind == PreviewKind.SEARCH ||
+            kind == PreviewKind.DRAWER_SEARCH_BAR
         updatePreviewBlur()
     }
 
@@ -1143,14 +1154,46 @@ class SettingsActivity : AppCompatActivity() {
         previewBlur.setProgress(if (windowEntered && previewNeedsBlur) 1f else 0f)
     }
 
-    // Parks the section's first visible Preview in the pinned pane. Returns
-    // whether the pane took it; false hides the pane (root, search, Style).
+    private val stylePreviewHost = object : StylePickerSheet.PreviewHost {
+        override fun onStyleTracking(tracking: Boolean) {
+            previews.isTracking = tracking
+        }
+
+        override fun onStylePreview(prefs: LauncherPrefs, rebind: Boolean) {
+            if (rebind) previews.previewBind(prefs) else previews.previewTick(prefs)
+        }
+
+        override fun attachStyleSheet(dialog: com.google.android.material.bottomsheet.BottomSheetDialog) {
+            val gap = resources.getDimensionPixelSize(R.dimen.space_sm)
+            val minHeight = (MIN_STYLE_SHEET_DP * resources.displayMetrics.density).toInt()
+            fun fit() {
+                val frame = binding.previewFrame
+                if (frame.visibility != View.VISIBLE || frame.height <= 0) return
+                val loc = IntArray(2).also { frame.getLocationInWindow(it) }
+                val available = (window.decorView.height - (loc[1] + frame.height) - gap).coerceAtLeast(minHeight)
+                if (dialog.behavior.maxHeight != available) dialog.behavior.maxHeight = available
+            }
+            styleSheetLayoutListener?.let { binding.previewFrame.removeOnLayoutChangeListener(it) }
+            val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fit() }
+            styleSheetLayoutListener = listener
+            binding.previewFrame.addOnLayoutChangeListener(listener)
+            dialog.setOnShowListener { fit() }
+        }
+    }
+
+    // Parks the section's first visible Preview (or the active Style sheet's
+    // live surface preview) in the pinned pane. Returns whether the pane took
+    // it; false hides the pane (root, search, Style without an open sheet).
     private fun bindPreviewPane(section: SettingsSection?): Boolean {
         val prefs = viewModel.state.value.prefs
-        val preview = section?.items
-            ?.firstOrNull { it is SettingItem.Preview && it.visibleIf(prefs) }
-            as? SettingItem.Preview
-        if (preview == null || searchActive || currentTab != Tab.SETTINGS) {
+        val styleKind = stylePickerSurface?.let(StylePickerSheet::previewKind)
+        val kind = styleKind ?: (
+            section?.items
+                ?.firstOrNull { it is SettingItem.Preview && it.visibleIf(prefs) }
+                as? SettingItem.Preview
+            )?.kind
+        val hiddenByTab = styleKind == null && (searchActive || currentTab != Tab.SETTINGS)
+        if (kind == null || hiddenByTab) {
             binding.previewFrame.visibility = View.GONE
             binding.previewPane.showsWallpaper = false
             previewNeedsBlur = false
@@ -1161,9 +1204,7 @@ class SettingsActivity : AppCompatActivity() {
         // Clipped to its rounded card, the wallpaper's hole included.
         binding.previewPane.clipToOutline = true
         binding.previewPane.showsWallpaper =
-            preview.kind == PreviewKind.HOME || preview.kind == PreviewKind.SEARCH_BAR ||
-            preview.kind == PreviewKind.DRAWER || preview.kind == PreviewKind.DOCK ||
-            preview.kind == PreviewKind.SEARCH
+            kind in WALLPAPER_PREVIEWS || (kind == PreviewKind.FOLDER && styleKind != null)
         // Same guard as the in-list holder: never rebuild mid slider drag.
         if (!previews.isTracking) {
             val view = paneView ?: com.supernova.launcher.ui.settings.preview.SettingsPreviewView(this).also {
@@ -1182,7 +1223,7 @@ class SettingsActivity : AppCompatActivity() {
                     )
                 )
             }
-            previews.attach(view, preview.kind)
+            previews.attach(view, kind)
             fitPaneTo(view)
         }
         return true
@@ -2679,6 +2720,14 @@ class SettingsActivity : AppCompatActivity() {
         // Enough to read the pack's style, few enough that the strip fits a
         // narrow phone without scrolling.
         private const val PREVIEW_ICONS = 5
+
+        // Minimum height kept for the Style sheet below the pinned live preview.
+        private const val MIN_STYLE_SHEET_DP = 260
+
+        private val WALLPAPER_PREVIEWS = setOf(
+            PreviewKind.HOME, PreviewKind.SEARCH_BAR, PreviewKind.DRAWER,
+            PreviewKind.DOCK, PreviewKind.SEARCH, PreviewKind.DRAWER_SEARCH_BAR
+        )
 
         // Corner radius stepper increment in the custom shape editor.
         private const val RADIUS_STEP = 5
