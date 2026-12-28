@@ -547,18 +547,26 @@ object StylePickerSheet {
         binding.blurSeek.max = Pref.BG_BLUR_MAX
         binding.blurSeek.progress = initial
         binding.blurSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            private var dragging = false
+
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 binding.blurValue.text = if (progress == 0) {
                     context.getString(R.string.mode_off)
                 } else {
                     context.getString(R.string.opacity_percent, progress)
                 }
+                // Keyboard and accessibility actions have no touch release.
+                if (fromUser && !dragging) onCommit(progress)
                 if (fromUser) onPreview()
             }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) = onTracking(true)
+            override fun onStartTrackingTouch(seekBar: SeekBar) {
+                dragging = true
+                onTracking(true)
+            }
 
             override fun onStopTrackingTouch(seekBar: SeekBar) {
+                dragging = false
                 onCommit(seekBar.progress)
                 onTracking(false)
             }

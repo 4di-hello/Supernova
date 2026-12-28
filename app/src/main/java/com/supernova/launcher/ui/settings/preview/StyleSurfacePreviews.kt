@@ -17,6 +17,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.isNotEmpty
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.launcher.ui.FadingTextView
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.textSizeOf
 import com.supernova.launcher.ui.theme.ResolvedSurface
@@ -104,7 +105,7 @@ internal object StyleSurfacePreviews {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(
-                TextView(context).apply {
+                FadingTextView(context).apply {
                     setText(R.string.style_cards)
                     setTextColor(resolved.text)
                     textSizeOf(R.dimen.text_body)
@@ -113,7 +114,7 @@ internal object StyleSurfacePreviews {
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             )
             addView(
-                TextView(context).apply {
+                FadingTextView(context).apply {
                     setText(R.string.settings_section_feed)
                     setTextColor(resolved.accent)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, CAPTION_SP)
@@ -147,7 +148,7 @@ internal object StyleSurfacePreviews {
             LinearLayout.LayoutParams(iconPx, iconPx)
         )
         addView(
-            TextView(context).apply {
+            FadingTextView(context).apply {
                 text = label
                 setTextColor(resolved.text)
                 textSizeOf(R.dimen.text_secondary)
@@ -175,7 +176,7 @@ internal object StyleSurfacePreviews {
             setPadding(padH, padV, padH, padV)
         }
         container.addView(
-            TextView(context).apply {
+            FadingTextView(context).apply {
                 setText(R.string.settings_title)
                 setTextColor(secondary)
                 textSizeOf(R.dimen.text_secondary)
@@ -241,7 +242,7 @@ internal object StyleSurfacePreviews {
                 LinearLayout.LayoutParams(tileSize, tileSize)
             )
             addView(
-                TextView(context).apply {
+                FadingTextView(context).apply {
                     setText(R.string.accent_color)
                     setTextColor(resolved.text)
                     textSizeOf(R.dimen.text_body)
@@ -283,7 +284,7 @@ internal object StyleSurfacePreviews {
                 LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(
-                        TextView(context).apply {
+                        FadingTextView(context).apply {
                             setText(R.string.settings)
                             setTextColor(resolved.text)
                             textSizeOf(R.dimen.text_body)
@@ -291,7 +292,7 @@ internal object StyleSurfacePreviews {
                         }
                     )
                     addView(
-                        TextView(context).apply {
+                        FadingTextView(context).apply {
                             setText(R.string.style_preview_sample)
                             setTextColor(secondary)
                             textSizeOf(R.dimen.text_secondary)
