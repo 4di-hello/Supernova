@@ -13,7 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Another launcher's home screen turned into Supernova's items and settings.
+// Another launcher's home screen turned into Super Launcher's items and settings.
 class LayoutConverterTest {
 
     private var nextId = 0
@@ -73,7 +73,7 @@ class LayoutConverterTest {
         assertEquals(2.5f, rect.top, 0.001f)
         // Already on the grid in use, so nothing moves it.
         val model = LauncherModel(items = result.items)
-        assertEquals(model, WorkspaceGeometry.fitted(model, 12, 12))
+        assertEquals(model, WorkspaceGeometry.fitted(model, 12, 12, result.prefs.subgrid))
     }
 
     @Test
@@ -151,12 +151,29 @@ class LayoutConverterTest {
             ForeignGrid(dockSlots = 5),
             LauncherPrefs(dockEnabled = false)
         )
-        val ranks = result.items.associate { it.packageName to it.rank }
+        val ranks = result.items.filter { it.itemType == ItemType.APP }.associate { it.packageName to it.rank }
+        val widget = result.items.single { it.itemType == ItemType.WIDGET }
+        assertEquals(1, widget.rank)
+        assertEquals("com.w/com.w.P", widget.widgetProvider)
         assertEquals(mapOf("com.a" to 0, "com.b" to 4, "com.c" to 7, "com.d" to 3), ranks)
         assertTrue(result.items.all { it.container == ContainerType.DOCK })
         assertEquals(2, result.prefs.dockPages)
         assertTrue(result.prefs.dockEnabled)
-        assertEquals(1, result.skipped)
+        assertEquals(0, result.skipped)
+    }
+
+    @Test
+    fun dockWidgetsReserveTheirFullWidthOnTheirOwnPage() {
+        val widget = ForeignItem(
+            1, ForeignKind.WIDGET, ForeignPlace.DOCK, page = 1, x = 1f, spanX = 3f, widgetProvider = "com.w/.Clock"
+        )
+        val result = convert(listOf(widget, docked(2, "com.a/.A", x = 3f, page = 1)), ForeignGrid(dockSlots = 5))
+        assertEquals(0, result.skipped)
+        val clock = result.items.single { it.itemType == ItemType.WIDGET }
+        assertEquals(ContainerType.DOCK, clock.container)
+        assertEquals(6, clock.rank)
+        assertEquals(3, clock.spanX)
+        assertEquals(9, result.items.single { it.itemType == ItemType.APP }.rank)
     }
 
     @Test
@@ -204,7 +221,7 @@ class LayoutConverterTest {
     }
 
     @Test
-    fun shortcutsAndActionsBecomeSupernovasOwn() {
+    fun shortcutsAndActionsBecomeLocalItems() {
         val shortcut = ForeignItem(
             1, ForeignKind.APP_SHORTCUT, ForeignPlace.DESKTOP, title = "Route",
             intent = IntentText.parse("#Intent;action=android.intent.action.MAIN;package=com.maps;end"),
@@ -315,6 +332,22 @@ class LayoutConverterTest {
         assertEquals(listOf(2, 3), folders.first().let { listOf(it.cellX, it.cellY) })
         assertEquals(6, result.items.size)
         assertEquals(1, result.skipped)
+    }
+
+    @Test
+    fun swipesWithoutAnAppAreKeptAndTheOtherLaunchersScreensDropped() {
+        val dial = "tel:123#Intent;action=android.intent.action.DIAL;end"
+        val own = "#Intent;component=com.teslacoilsw.launcher/.Settings;end"
+        val item = app(1, "com.mail/.Main").copy(
+            swipeUp = ForeignSwipe(IntentText.parse(dial)!!, "Mum", 0),
+            swipeDown = ForeignSwipe(IntentText.parse(own)!!, "Nova", 0)
+        )
+
+        val made = convert(listOf(item)).items.single()
+
+        assertEquals("Mum", made.swipeLabel)
+        assertTrue(made.swipeAction.orEmpty().contains("android.intent.action.DIAL"))
+        assertNull(made.swipeActionDown)
     }
 
     private fun LayoutConverter.Phone.copyWith(activityFor: (String, String?) -> String?) = LayoutConverter.Phone(

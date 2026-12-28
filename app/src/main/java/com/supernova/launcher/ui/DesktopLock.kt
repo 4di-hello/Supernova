@@ -7,6 +7,7 @@ import android.widget.Toast
 import com.google.android.material.snackbar.Snackbar
 import com.supernova.launcher.R
 import com.supernova.launcher.data.Pref
+import java.lang.ref.WeakReference
 
 // Lock layout: nothing on the home screen is added, moved, removed or
 // re-paged, by drag or by tap. Every path that would change it asks here
@@ -19,6 +20,11 @@ object DesktopLock {
     // fresh process starts from the stored switch as it is.
     @Volatile
     private var relockPending = false
+
+    // The "locked" message up now. Asked again while it is up, it stays and
+    // starts its time again rather than giving way to a new one, which
+    // flashes with animations off (#570).
+    private var lockedBar: WeakReference<Snackbar>? = null
 
     // True, with the "locked" message, when the layout is locked.
     fun refused(context: Context, viewModel: LauncherViewModel): Boolean {
@@ -35,7 +41,12 @@ object DesktopLock {
             Toast.makeText(context, R.string.desktop_locked_toast, Toast.LENGTH_SHORT).show()
             return
         }
-        Snackbar.make(host, R.string.desktop_locked_toast, Snackbar.LENGTH_LONG)
+        val shown = lockedBar?.get()
+        if (shown != null && shown.isShownOrQueued && shown.view.parent === host) {
+            shown.show()
+            return
+        }
+        val bar = snackbar(host, R.string.desktop_locked_toast)
             .setAction(R.string.desktop_unlock) {
                 requestUnlock(context, viewModel) { relocks ->
                     Toast.makeText(
@@ -46,7 +57,8 @@ object DesktopLock {
                 }
             }
             .overOverlays(host)
-            .show()
+        lockedBar = WeakReference(bar)
+        bar.show()
     }
 
     fun requestUnlock(

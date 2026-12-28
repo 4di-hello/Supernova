@@ -236,7 +236,13 @@ class IconRenderer(context: Context) {
         // One that isn't square stays clear here, so it is no picture.
         val pixels = IntArray(side * side)
         if (side == picture.height) picture.getPixels(pixels, 0, side, 0, 0, side, side)
-        val box = PictureFrame.frame(pixels, side) ?: return null
+        val box = PictureFrame.frame(pixels, side)
+        if (box == null) {
+            // A clear PNG can be an intentional invisible icon (#677).
+            // Falling through to legacy shaping gives it a solid plate.
+            val clear = side == picture.height && pixels.all { Color.alpha(it) == 0 }
+            return if (clear) picture.toDrawable(resources) else null
+        }
         val size = iconSizePx
         val shapePath = shape.pathFor(size.toFloat(), customShape)
         return if (shapePath == null && reshapeLegacy == ReshapeLegacy.OFF && glass == null) {
@@ -300,7 +306,7 @@ class IconRenderer(context: Context) {
             val shapePath = shape.pathFor(size.toFloat(), customShape)
             val mask = shapePath ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
             // A logo goes on a plate with On; Auto leaves it as it is.
-            legacyTile(picture, mask) ?: legacyDisc(picture, mask)
+            legacyTile(picture, mask) ?: legacyDisc(picture, mask, shapePath != null && shape != IconShape.CIRCLE)
                 ?: if (reshapeLegacy == ReshapeLegacy.ON) legacyLogo(picture, mask)
                 else legacyAsIs(source, shape, customShape)
         } else {
@@ -363,25 +369,45 @@ class IconRenderer(context: Context) {
         return packArtDrawable(bitmap, margin)
     }
 
-    // An app shortcut's picture as a home icon. One that fills its frame (a
-    // Fossify contact's photo) is drawn across the shape the same way every
-    // time; through glass it came out whole, small or half cleared,
-    // depending on the photo.
-    fun renderShortcutItem(picture: Bitmap, shape: IconShape, customShape: CustomShapeSpec?): Drawable =
-        renderPicture(picture, shape, customShape)
-            ?: render(picture.toDrawable(resources), null, shape, customShape)
+    // Shortcuts in a list have no glass or shadow. The system outline is
+    // already on the published drawable, but it can still contain padding.
+    fun renderShortcut(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable =
+        shortcutArt(source, shape, customShape, styleHomeIcon = false).toDrawable(resources)
 
-    // An app shortcut's icon in its app's shape, for the places that list
-    // shortcuts beside text: without the shadow, which their rows have no
-    // room for, and without glass. A contact's photo fills the shape; the
-    // rest is drawn as an app's own icon is.
-    fun renderShortcut(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable {
+    // A stored shortcut still has the publisher's padding. Add the home
+    // shadow only after sizing the art so it never counts toward the fit.
+    fun renderShortcutItem(
+        picture: Bitmap,
+        shape: IconShape,
+        customShape: CustomShapeSpec?,
+        original: Boolean = false
+    ): Drawable {
+        val art = shortcutArt(picture.toDrawable(resources), shape, customShape, styleHomeIcon = !original)
+        return if (shadow) withShadow(art) else art.toDrawable(resources)
+    }
+
+    private fun shortcutArt(
+        source: Drawable,
+        shape: IconShape,
+        customShape: CustomShapeSpec?,
+        styleHomeIcon: Boolean
+    ): Bitmap {
+        val size = iconSizePx
+        val restyle = styleHomeIcon && (reshapeLegacy != ReshapeLegacy.OFF || glass != null)
+        if (shape == IconShape.SYSTEM && !restyle) return ShortcutArtwork.fit(source, size)
         val shadows = shadow
         shadow = false
         try {
-            val picture = (source as? BitmapDrawable)?.bitmap
-            return picture?.let { renderPicture(it, shape, customShape) }
-                ?: renderOwnIcon(source, shape, customShape, null)
+            val shaped = if (source is AdaptiveIconDrawable) {
+                // Replace the platform mask while we still have both layers.
+                renderOwnIcon(source, shape, customShape, null)
+            } else {
+                val fitted = ShortcutArtwork.fit(source, size)
+                renderPicture(fitted, shape, customShape)
+                    ?: renderOwnIcon(fitted.toDrawable(resources), shape, customShape, glass.takeIf { styleHomeIcon })
+            }
+            // Some device masks have margins of their own.
+            return ShortcutArtwork.fit(shaped, size)
         } finally {
             shadow = shadows
         }
@@ -416,11 +442,19 @@ class IconRenderer(context: Context) {
     // icon's width inside its shape, as big as the icons beside it. As a
     // logo it sat at 72% of them, so at any icon size it looked a size
     // behind (#231). Null for one that isn't a disc.
-    private fun legacyDisc(picture: Bitmap, mask: Path): Drawable? {
+    private fun legacyDisc(picture: Bitmap, mask: Path, extendBacking: Boolean): Drawable? {
         val size = iconSizePx
         val pixels = IntArray(size * size)
         picture.getPixels(pixels, 0, size, 0, 0, size, size)
         val box = PictureFrame.disc(pixels, size) ?: return null
+        // Clipping a circle cannot fill a squircle's corners. Extend only a
+        // backing that reaches all four sides, behind the original artwork.
+        if (extendBacking) {
+            val slack = (size * BakedBacking.TILE_SLACK).roundToInt()
+            BakedBacking.clear(pixels, size)?.takeIf { BakedBacking.spans(it, box, slack) }?.let {
+                Canvas(picture).drawColor(it.backing, PorterDuff.Mode.DST_OVER)
+            }
+        }
         return filledMask(picture, box, mask, 1f)
     }
 
@@ -725,7 +759,7 @@ class IconRenderer(context: Context) {
 }
 
 // A mask drawn solid at the icon size, read back.
-private fun maskPixels(mask: Path, size: Int): IntArray {
+internal fun maskPixels(mask: Path, size: Int): IntArray {
     val bitmap = createBitmap(size, size)
     Canvas(bitmap).drawPath(mask, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK })
     val pixels = IntArray(size * size)

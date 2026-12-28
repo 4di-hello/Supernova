@@ -25,6 +25,7 @@ import com.supernova.launcher.ui.IndicatorStyle
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.PopupMenuStyle
+import com.supernova.launcher.ui.PopupShortcutMode
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.ui.NavBarButtons
 import com.supernova.launcher.ui.StatusBarIcons
@@ -120,10 +121,8 @@ class ChoicePref<E : Enum<E>> internal constructor(
 // LauncherPreferences.set all follow from the two. The key strings are the
 // stored format: renaming one orphans what users have saved under it.
 object Pref {
-    // The smallest an icon is made, in percent: the Size sliders start here
-    // and the stored value can't go below it.
-    const val ICON_SCALE_MIN_PERCENT = 50
-    private const val ICON_SCALE_MIN = ICON_SCALE_MIN_PERCENT / 100f
+    const val ICON_PERCENT_MIN = 50
+    private const val ICON_SCALE_MIN = ICON_PERCENT_MIN / 100f
     private const val ICON_SCALE_MAX = 2f
     private const val BADGE_SCALE_MIN = 0.6f
     private const val BADGE_SCALE_MAX = 1.6f
@@ -300,6 +299,7 @@ object Pref {
     val themeScheduleStart = int("theme_schedule_start", 0..DAY_LAST_MINUTE)
     val themeScheduleEnd = int("theme_schedule_end", 0..DAY_LAST_MINUTE)
     val accentColor = choice("accent_color", AccentColor.entries)
+    val customAccentColor = int("custom_accent_color")
     val drawerBgColor = text("drawer_bg_color")
     val folderBgColor = text("folder_bg_color")
     val paletteSource = choice("palette_source", PaletteSourceMode.entries)
@@ -342,11 +342,14 @@ object Pref {
     val searchBarWidgetId = int("search_bar_widget_id")
     val searchBarWidgetProvider = text("search_bar_widget_provider")
     val searchChips = text("search_chips")
+    val customSearchChips = text("custom_search_chips")
     val homeSearch = bool("home_search")
     val homeButtonAction = text("home_button_action")
     val homeButtonOnMainPage = bool("home_button_on_main_page")
     val homeReturnToDefaultPage = bool("home_return_to_default_page")
     val searchBarConfig = text("search_bar_config")
+    val popupShortcuts = bool("popup_shortcuts")
+    val popupShortcutMode = choice("popup_shortcut_mode", PopupShortcutMode.entries)
     val popupNotifications = bool("popup_notifications")
     val popupCardBg = bool("popup_card_bg")
     val popupGroupShortcuts = bool("popup_group_shortcuts")

@@ -18,7 +18,7 @@ internal enum class RowLook { PLAIN, OPENED, UNDER, HEADER }
 internal class Opening(val tag: String?, val isOpen: Boolean)
 
 internal class PickerRow(
-    val icon: Drawable?,
+    val icon: () -> Drawable?,
     val label: CharSequence,
     val keys: List<String> = listOf(label.toString()),
     val look: RowLook = RowLook.PLAIN,
@@ -52,7 +52,7 @@ internal class PickerAppRows(
         val catalog = viewModel.appCatalog()
         val appIcon = catalog.iconFor(app)
         val openApp = PickerRow(
-            appIcon, context.getString(R.string.picker_open_app), listOf(app.label), look = RowLook.UNDER
+            { appIcon }, context.getString(R.string.picker_open_app), listOf(app.label), look = RowLook.UNDER
         ) { pick(ActionPick.App(app)) }
         val published = catalog.appShortcuts(app.packageName, app.userSerial)
         val publishedIds = published.mapTo(HashSet()) { it.id }
@@ -76,7 +76,7 @@ internal class PickerAppRows(
             activityRows(app, appIcon, activitiesOpen, toggleActivities, pick)
     }
 
-    private fun header(title: Int) = PickerRow(null, context.getString(title), look = RowLook.HEADER) {}
+    private fun header(title: Int) = PickerRow({ null }, context.getString(title), look = RowLook.HEADER) {}
 
     private fun shortcutRow(
         app: LaunchableApp,
@@ -87,7 +87,7 @@ internal class PickerAppRows(
         val shortName = (info.shortLabel ?: info.longLabel ?: info.id).toString()
         val label = "${app.label}: $shortName"
         val icon = viewModel.appCatalog().shortcutIcon(info) ?: appIcon
-        return PickerRow(icon, shortName, listOf(label, shortName, app.label), look = RowLook.UNDER) {
+        return PickerRow({ icon }, shortName, listOf(label, shortName, app.label), look = RowLook.UNDER) {
             pick(ActionPick.Shortcut(app, info.id, label))
         }
     }
@@ -104,11 +104,13 @@ internal class PickerAppRows(
             .take(MAX_ACTIVITIES)
         val title = context.getString(R.string.picker_group_activities, activities.size)
         val head = PickerRow(
-            null, title, listOf(title, app.label), look = RowLook.UNDER, opens = Opening(null, isOpen), onClick = toggle
+            { null }, title, listOf(title, app.label),
+            look = RowLook.UNDER, opens = Opening(null, isOpen), onClick = toggle
         )
         val listed = if (isOpen) activities else emptyList()
         return if (activities.isEmpty()) emptyList() else listOf(head) + listed.map { choice ->
-            PickerRow(appIcon, choice.label, listOf(choice.label, choice.className, app.label), look = RowLook.UNDER) {
+            val keys = listOf(choice.label, choice.className, app.label)
+            PickerRow({ appIcon }, choice.label, keys, look = RowLook.UNDER) {
                 val intent = Intent().setComponent(ComponentName(app.packageName, choice.className))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 pick(ActionPick.Activity(intent.toUri(Intent.URI_INTENT_SCHEME), "${app.label}: ${choice.label}"))

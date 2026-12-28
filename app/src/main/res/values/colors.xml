@@ -46,9 +46,6 @@
     <color name="accentCyanText">@color/accentCyan</color>
     <!-- The press ripple: black at 10% here, white at 10% at night. -->
     <color name="rippleHighlight">#1A000000</color>
-    <!-- The settings tab bar: a shade of its own, apart from both the page
-         and the cards that scroll under it. -->
-    <color name="settingsNav">#EBEDF1</color>
     <color name="settingsPillBg">#14000000</color>
     <!-- Hairlines on the settings cards: row dividers, tile outlines. -->
     <color name="settingsDivider">#14000000</color>
@@ -76,8 +73,10 @@
     <color name="onAccentCustom">#FFFFFFFF</color>
     <!-- A hairline around unfocused text fields; reads on both surfaces. -->
     <color name="textInputStroke">#4D808080</color>
-    <!-- The app icons' background, the logo's warm paper. -->
+    <!-- Super Launcher and Super Settings -->
     <color name="launcherIconBackground">#F4F0E9</color>
+    <color name="launcherIconRed">#DB5146</color>
+    <color name="launcherIconBlue">#1C7BE5</color>
     <!-- First run: the page (the wallpaper shows only in the preview), its
          text, the progress segments' track, and the summaries. -->
     <color name="onboardingBackground">#0E1014</color>

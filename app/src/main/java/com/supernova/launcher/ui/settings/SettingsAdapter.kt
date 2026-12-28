@@ -21,7 +21,9 @@ import com.supernova.launcher.databinding.ItemSettingSectionBinding
 import com.supernova.launcher.databinding.ItemSettingSliderBinding
 import com.supernova.launcher.databinding.ItemSettingStyleTargetBinding
 import com.supernova.launcher.databinding.ItemSettingToggleBinding
+import com.supernova.launcher.ui.LabelStyler
 import com.supernova.launcher.ui.Steppers
+import com.supernova.launcher.ui.theme.SurfaceId
 
 // Renders SettingItems from the latest LauncherPrefs snapshot. Prefs updates
 // rebind rows; controls the user is actively touching are left alone so a
@@ -718,15 +720,26 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SettingItem.StyleTarget, prefs: LauncherPrefs) {
             binding.settingTitle.setText(item.title)
+            val context = binding.root.context
+            val opacity = if (SurfaceOpacity.handles(item.surface)) {
+                context.getString(
+                    R.string.color_with_opacity, context.getString(R.string.style_opacity),
+                    SurfaceOpacity.effective(prefs, item.surface)
+                )
+            } else {
+                null
+            }
+            androidx.core.view.ViewCompat.setStateDescription(binding.root, opacity)
             val resolved = com.supernova.launcher.ui.theme.Styles
-                .resolve(binding.root.context, prefs).of(item.surface)
+                .resolve(context, prefs).of(item.surface)
             val density = binding.root.resources.displayMetrics.density
             binding.styleStrip.background = com.supernova.launcher.ui.theme.SurfaceShapes.background(
                 resolved.surface,
                 resolved.cornerRadiiDp?.let { dpArr -> FloatArray(4) { dpArr[it] * density } },
                 12f * density
             )
-            binding.styleStripText.setTextColor(resolved.text)
+            val text = if (item.surface == SurfaceId.HOME) LabelStyler.parseColor(prefs.labelColor) else resolved.text
+            binding.styleStripText.setTextColor(text)
             binding.styleStripAccent.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
                 setColor(resolved.accent)

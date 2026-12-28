@@ -11,7 +11,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import java.util.Locale
 
-// Supernova's own language, apart from the phone's (#462): Settings >
+// Super Launcher's own language, apart from the phone's (#462): Settings >
 // Language on Android 12 and older, where the phone has no per-app
 // language. AppCompat stores the choice (autoStoreLocales in the manifest)
 // and puts it into its activities; after an upgrade to 13 it hands it to
@@ -20,21 +20,28 @@ object AppLanguage {
 
     class Language(val tag: String, val name: String)
 
-    // The languages Supernova ships, one per res/values-xx folder plus
+    // The languages Super Launcher ships, one per res/values-xx folder plus
     // res/values (en-US, res/resources.properties), with the tags the
     // generated locale config uses, so Android's own list and this one tick
     // the same entry. Each is named in itself, for someone who can't read
     // the language the app shows now. AppLanguageTest holds this to res.
     val LANGUAGES = listOf(
+        Language("cs", "Čeština"),
         Language("de", "Deutsch"),
         Language("en-US", "English"),
         Language("es", "Español"),
         Language("fr", "Français"),
         Language("it", "Italiano"),
+        Language("hu", "Magyar"),
+        Language("nl", "Nederlands"),
         Language("pl", "Polski"),
         Language("pt-BR", "Português (Brasil)"),
+        Language("tr", "Türkçe"),
+        Language("el", "Ελληνικά"),
         Language("ru", "Русский"),
-        Language("zh-CN", "简体中文")
+        Language("ja", "日本語"),
+        Language("zh-CN", "简体中文"),
+        Language("zh-TW", "繁體中文")
     )
 
     // The language picked, as a BCP 47 tag, or null to follow the phone.
@@ -46,12 +53,21 @@ object AppLanguage {
     // (en-GB picked in the phone's settings is English); -1 for none.
     fun indexOf(tag: String?, languages: List<Language> = LANGUAGES): Int {
         if (tag.isNullOrEmpty()) return -1
-        val language = Locale.forLanguageTag(tag).language
+        val locale = Locale.forLanguageTag(tag)
+        val language = locale.language
         return languages.indexOfFirst { it.tag.equals(tag, ignoreCase = true) }.takeIf { it >= 0 }
+            ?: languages.indexOfFirst { it.tag == "zh-TW" && locale.isTraditionalChinese() }.takeIf { it >= 0 }
             ?: languages.indexOfFirst { Locale.forLanguageTag(it.tag).language == language }
     }
 
-    // The name a tag is shown by: its own name when Supernova ships it,
+    // Android can include a script or a region in a Chinese locale tag.
+    private fun Locale.isTraditionalChinese(): Boolean = language == "zh" && when (script) {
+        "Hant" -> true
+        "" -> country in setOf("TW", "HK", "MO")
+        else -> false
+    }
+
+    // The name a tag is shown by: its own name when Super Launcher ships it,
     // else (set from outside the app) the name Java gives it in itself.
     fun nameOf(tag: String): String {
         LANGUAGES.getOrNull(indexOf(tag))?.let { return it.name }
@@ -64,7 +80,7 @@ object AppLanguage {
     // the generated locale config.
     val offered: Boolean get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
 
-    // Puts Supernova in `tag`, or back on the phone's language for null.
+    // Puts Super Launcher in `tag`, or back on the phone's language for null.
     // AppCompat makes every open screen again in it.
     fun set(context: Context, tag: String?) {
         if (tag == current()) return
@@ -76,7 +92,7 @@ object AppLanguage {
         keepPhoneDefault(context)
     }
 
-    // Supernova's own language, for what it formats itself (dates, numbers):
+    // Super Launcher's own language, for what it formats itself (dates, numbers):
     // the process default stays the phone's (keepPhoneDefault).
     fun locale(context: Context): Locale = context.resources.configuration.locales[0]
 
@@ -84,9 +100,9 @@ object AppLanguage {
     // default (Locale.getDefault) on every activity create, start and
     // configuration change. That default is shared with other apps' code
     // the launcher runs: their widgets format dates with it (a clock
-    // widget's TextClock showed its date in Supernova's language, #485).
+    // widget's TextClock showed its date in Super Launcher's language, #485).
     // Puts the phone's back right after AppCompat, in the same main-thread
-    // step, so no widget formats in between. Supernova's own strings come
+    // step, so no widget formats in between. Super Launcher's own strings come
     // from its resources and stay in its language.
     fun keepPhoneDefault(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return

@@ -18,7 +18,7 @@ import java.io.File
 // Backup export and import through the system file picker, for every screen
 // that offers them (Settings, the first-run wizard). A field of the activity,
 // so both pickers are registered before it starts.
-// An import takes Supernova's own backup or another launcher's backup file,
+// An import takes Super Launcher's own backup or another launcher's backup file,
 // told apart by what is inside.
 //
 // Export and a confirmed restore finish across recreation. Preview belongs to
@@ -106,7 +106,7 @@ class BackupTransfer(
 
     // The file is read before anything changes, so an unreadable one fails
     // here; a readable one is confirmed, since it replaces the layout (and,
-    // for Supernova's own, every setting).
+    // for Super Launcher's own, every setting).
     private fun import(uri: Uri) = preview {
         viewModel().readBackupFile(uri) to queryDisplayName(activity, uri)
     }
@@ -165,7 +165,7 @@ class BackupTransfer(
             val summaryText = summary.getOrNull() ?: return@launch
             if (activity.isFinishing || activity.isDestroyed) return@launch
             val effect = activity.getString(
-                if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other
+                if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other_look
             )
             val message = listOfNotNull(name, effect, summaryText).joinToString("\n\n")
             MaterialAlertDialogBuilder(activity)
@@ -223,7 +223,7 @@ private fun buildExportFileName(activity: ComponentActivity, encrypted: Boolean)
     val stamp = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT)
         .format(java.util.Date())
     val suffix = if (encrypted) ".enc.json" else ".json"
-    return if (version.isEmpty()) "Supernova_$stamp$suffix" else "Supernova_${version}_$stamp$suffix"
+    return if (version.isEmpty()) "SuperLauncher_$stamp$suffix" else "SuperLauncher_${version}_$stamp$suffix"
 }
 
 private fun queryDisplayName(activity: ComponentActivity, uri: Uri): String? = runCatching {

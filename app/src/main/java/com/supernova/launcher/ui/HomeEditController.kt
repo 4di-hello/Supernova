@@ -132,13 +132,15 @@ class HomeEditController(
             )
             binding.editWidgetNoMatches.visibility = if (none) View.VISIBLE else View.GONE
         }
-        // Searching opens the sheet fully: at its peek the keyboard covered
-        // both the field and the list.
+        fun expandWidgets() {
+            if (!isOpen || lockedPanel.isShown) return
+            val instant = !Animations.enabled(viewModel.state.value.prefs)
+            behavior.settle(binding.editWidgetSheet, BottomSheetBehavior.STATE_EXPANDED, instant)
+        }
+        // Browse from the header without focusing search or bringing up the keyboard.
+        binding.editWidgetHeader.setOnClickListener { expandWidgets() }
         binding.editWidgetSearch.setOnFocusChangeListener { _, focused ->
-            if (focused && isOpen) {
-                val instant = !Animations.enabled(viewModel.state.value.prefs)
-                behavior.settle(binding.editWidgetSheet, BottomSheetBehavior.STATE_EXPANDED, instant)
-            }
+            if (focused) expandWidgets()
         }
         behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
             override fun onStateChanged(bottomSheet: View, newState: Int) {
@@ -391,6 +393,7 @@ class HomeEditController(
     private fun showMarker(isDefault: Boolean) {
         val marker = overlay?.editHomeMarker ?: return
         marker.isActivated = isDefault
+        marker.isSelected = isDefault
         marker.alpha = if (isDefault) 1f else 0.55f
         // Said as well as shown: dim and lit sound the same to a screen reader.
         marker.contentDescription = activity.getString(

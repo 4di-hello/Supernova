@@ -23,7 +23,8 @@ internal class PickerTaskerRows(private val context: Context) {
         pick: (ActionPick) -> Unit
     ): List<PickerRow> {
         if (!TaskerTasks.isTasker(app.packageName)) return emptyList()
-        val header = PickerRow(null, context.getString(R.string.picker_group_tasker_tasks), look = RowLook.HEADER) {}
+        val title = context.getString(R.string.picker_group_tasker_tasks)
+        val header = PickerRow({ null }, title, look = RowLook.HEADER) {}
         val rows = when (val listing = TaskerTasks.list(context)) {
             TaskerTasks.Listing.NoAccess -> listOf(
                 step(R.string.picker_tasker_allow) { requestAccess(refresh) }
@@ -32,12 +33,12 @@ internal class PickerTaskerRows(private val context: Context) {
                 step(R.string.picker_tasker_external) { openTasker(app.packageName) }
             )
             is TaskerTasks.Listing.Tasks -> if (listing.tasks.isEmpty()) {
-                listOf(PickerRow(null, context.getString(R.string.picker_tasker_none), look = RowLook.HEADER) {})
+                listOf(PickerRow({ null }, context.getString(R.string.picker_tasker_none), look = RowLook.HEADER) {})
             } else {
                 listing.tasks.map { task ->
                     val label = "${app.label}: ${task.name}"
                     PickerRow(
-                        appIcon, task.name, listOfNotNull(task.name, task.project, app.label), look = RowLook.UNDER
+                        { appIcon }, task.name, listOfNotNull(task.name, task.project, app.label), look = RowLook.UNDER
                     ) { pick(ActionPick.TaskerTask(task.name, label)) }
                 }
             }
@@ -46,7 +47,7 @@ internal class PickerTaskerRows(private val context: Context) {
     }
 
     private fun step(text: Int, onClick: () -> Unit) =
-        PickerRow(null, context.getString(text), look = RowLook.UNDER, onClick = onClick)
+        PickerRow({ null }, context.getString(text), look = RowLook.UNDER, onClick = onClick)
 
     // Asks for Tasker's permission and lists again with the answer. A
     // permission refused for good no longer asks: its app info is where it

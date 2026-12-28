@@ -5,9 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -42,13 +44,14 @@ class DesktopPreviewsOverlay(
         fun accentColor(): Int
         fun jumpToPage(page: Int)
         fun addPage()
-        fun removePage(page: Int)
+        fun removePage(page: Int): Boolean
         fun movePage(from: Int, to: Int)
         fun setDefaultPage(page: Int)
     }
 
     private val density = context.resources.displayMetrics.density
 
+    private val removal = PageRemoval(ViewConfiguration.getDoubleTapTimeout().toLong())
     private var overlay: FrameLayout? = null
     private var thumbRow: LinearLayout? = null
     private val bitmaps = mutableListOf<Bitmap>()
@@ -136,13 +139,14 @@ class DesktopPreviewsOverlay(
 
     // A control's tap, while it is on an overlay that is still open.
     private fun View.onTap(action: () -> Unit) = setOnClickListener {
-        if (thumbRow != null) action()
+        if (thumbRow != null && !removal.pending) action()
     }
 
     // Repository ops round-trip through DataStore; the caller re-invokes this
     // once the new model lands (or after a short beat).
     fun rebuild() {
         val row = thumbRow ?: return
+        removal.finished()
         row.removeAllViews()
         recycleBitmaps()
 
@@ -203,7 +207,7 @@ class DesktopPreviewsOverlay(
             // Recycled page (outside the pager's offscreen window): a live
             // render isn't available, so number the placeholder instead.
             thumb.addView(
-                TextView(context).apply {
+                FadingTextView(context).apply {
                     text = (page + 1).toString()
                     setTextColor(Color.WHITE)
                     textSizeOf(R.dimen.text_headline)
@@ -237,9 +241,17 @@ class DesktopPreviewsOverlay(
             }
         )
         if (pages > 1) {
-            actions.addView(glyphButton("✕", R.string.remove_page) {
-                host.removePage(page)
-            })
+            val remove = glyphButton("✕", R.string.remove_page) {
+                removal.request(SystemClock.uptimeMillis()) { host.removePage(page) }
+            }
+            // A press begun during the timeout must not become a click
+            // when the finger lifts just after the timeout.
+            val waitMs = removal.remainingMs(SystemClock.uptimeMillis())
+            if (waitMs > 0) {
+                remove.isEnabled = false
+                remove.postDelayed({ remove.isEnabled = true }, waitMs)
+            }
+            actions.addView(remove)
         }
         if (page < pages - 1) {
             actions.addView(glyphButton("▶", R.string.move_page_right) {
@@ -254,7 +266,7 @@ class DesktopPreviewsOverlay(
         val metrics = context.resources.displayMetrics
         val thumbWidth = metrics.widthPixels / 4
         val thumbHeight = metrics.heightPixels / 4
-        return TextView(context).apply {
+        return FadingTextView(context).apply {
             text = "+"
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -296,7 +308,7 @@ class DesktopPreviewsOverlay(
         }
 
     private fun glyphButton(glyph: String, descriptionRes: Int, onClick: () -> Unit): TextView =
-        TextView(context).apply {
+        FadingTextView(context).apply {
             text = glyph
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)

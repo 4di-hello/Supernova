@@ -22,6 +22,8 @@ import com.supernova.launcher.data.LauncherModel
 import com.supernova.launcher.gesture.GestureTargets
 import com.supernova.launcher.gesture.IconSwipe
 import com.supernova.launcher.gesture.SwipeDirection
+import com.supernova.launcher.ui.FadingButton
+import com.supernova.launcher.ui.FadingTextView
 import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.Sheets
 import com.supernova.launcher.ui.dp
@@ -137,13 +139,13 @@ object GestureOverviewSheet {
             setPadding(0, 0, 0, context.dp(BOTTOM_PADDING_DP))
         }
         LayoutInflater.from(context).inflate(R.layout.sheet_handle, root, true)
-        root.addView(TextView(context, null, 0, R.style.SheetTitle).apply {
-            setText(R.string.gesture_overview_title)
-        })
+        val heading = LayoutInflater.from(context).inflate(R.layout.sheet_title, root, false) as TextView
+        heading.setText(R.string.gesture_overview_title)
+        root.addView(heading)
         val hint = makeHint(context).also(root::addView)
         val currentEntries = HomeGestureEntries.overview(context, viewModel).toMutableList()
         val emptyView = makeEmptyView(context)
-        val clearAllBtn = Button(context, null, 0, R.style.Widget_Supernova_Button_Text).apply {
+        val clearAllBtn = FadingButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             setText(R.string.icon_swipes_clear_all)
         }
         lateinit var adapter: RowAdapter
@@ -236,14 +238,14 @@ object GestureOverviewSheet {
             .show()
     }
 
-    private fun makeHint(context: Context): TextView = TextView(context).apply {
+    private fun makeHint(context: Context): TextView = FadingTextView(context).apply {
         setText(R.string.gesture_overview_hint)
         setTextColor(context.getColor(R.color.textSecondary))
         textSize = SUBTITLE_SP
         setPadding(context.dp(GUTTER_DP), 0, context.dp(GUTTER_DP), context.dp(GAP_DP))
     }
 
-    private fun makeEmptyView(context: Context): TextView = TextView(context).apply {
+    private fun makeEmptyView(context: Context): TextView = FadingTextView(context).apply {
         setText(R.string.icon_swipes_overview_empty)
         setTextColor(context.getColor(R.color.textSecondary))
         textSize = TITLE_SP
@@ -271,11 +273,11 @@ object GestureOverviewSheet {
             RecyclerView.ViewHolder(root)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val title = TextView(context).apply {
+            val title = FadingTextView(context).apply {
                 textSize = TITLE_SP
                 setTextColor(context.getColor(R.color.textPrimary))
             }
-            val subtitle = TextView(context).apply {
+            val subtitle = FadingTextView(context).apply {
                 textSize = SUBTITLE_SP
                 setTextColor(context.getColor(R.color.textSecondary))
             }
@@ -285,7 +287,7 @@ object GestureOverviewSheet {
                 addView(title)
                 addView(subtitle)
             }
-            val tryOut = Button(context, null, 0, R.style.Widget_Supernova_Button_Text).apply {
+            val tryOut = FadingButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 setText(R.string.gesture_try)
             }
             val root = LinearLayout(context).apply {

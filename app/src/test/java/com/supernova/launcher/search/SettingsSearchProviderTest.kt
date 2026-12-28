@@ -12,8 +12,7 @@ class SettingsSearchProviderTest {
     private fun toggle(title: Int) = SettingItem.Toggle(title, get = { false }, set = {})
 
     private fun entry(label: String, title: Int, row: SettingItem = toggle(title)) = SettingsSearchIndex.Entry(
-        sectionTitleRes = 1, row = row, sectionLabel = "Dock", itemLabel = label,
-        haystack = "${label.lowercase()} dock"
+        sectionTitleRes = 1, row = row, sectionLabel = "Dock", itemLabel = label
     )
 
     private var builds = 0

@@ -21,7 +21,7 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 // What each first-run step offers, and the settings each choice writes. Every
-// choice is a bundle of settings Supernova already has, so Settings shows and
+// choice is a bundle of settings Super Launcher already has, so Settings shows and
 // changes all of it afterwards.
 internal object OnboardingChoices {
 
@@ -183,7 +183,7 @@ internal object OnboardingChoices {
         accents: Map<AccentColor, Int>,
         random: Random
     ): List<PrefWrite<*>> {
-        val accent = AccentColor.entries.random(random)
+        val accent = AccentColor.presets.random(random)
         return compose(
             prefs, profile, night,
             SHAPES.drop(1).random(random),

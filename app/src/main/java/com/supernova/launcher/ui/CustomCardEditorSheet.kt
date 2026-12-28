@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
@@ -52,10 +51,7 @@ object CustomCardEditorSheet {
         activity: AppCompatActivity,
         viewModel: LauncherViewModel,
         existing: FeedCard?,
-        widgetFlow: WidgetFlow? = null,
-        // What the Undo bar after Remove sits above (Settings' tab bar);
-        // null puts it at the screen's bottom.
-        undoAnchor: View? = null
+        widgetFlow: WidgetFlow? = null
     ) {
         val binding = SheetCardEditorBinding.inflate(LayoutInflater.from(activity))
         val dialog = Sheets.open(activity)
@@ -159,14 +155,8 @@ object CustomCardEditorSheet {
             val index = viewModel.feedCards().indexOfFirst { it.id == removed.id }
             viewModel.removeFeedCard(removed.id)
             dialog.dismiss()
-            com.google.android.material.snackbar.Snackbar
-                .make(
-                    activity.findViewById(android.R.id.content),
-                    R.string.card_removed,
-                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
-                )
+            snackbar(activity.findViewById(android.R.id.content), R.string.card_removed)
                 .setAction(R.string.undo) { viewModel.restoreFeedCard(removed, index.coerceAtLeast(0)) }
-                .apply { if (undoAnchor != null) anchorView = undoAnchor }
                 .show()
         }
         binding.cardCancel.setOnClickListener { dialog.dismiss() }
@@ -274,17 +264,16 @@ object CustomCardEditorSheet {
                 LinearLayout.LayoutParams(size, size).apply { marginEnd = context.dp(8) }
             )
         }
-        addView(TextView(context).apply {
+        addView(FadingTextView(context).apply {
             text = label
             maxLines = 1
             maxWidth = context.dp(180)
-            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(context.getColor(R.color.textPrimary))
             textSize = 14f
         })
         // A text ×, not a drawable: the remove button.
         addView(
-            TextView(context).apply {
+            FadingTextView(context).apply {
                 text = "×"
                 gravity = Gravity.CENTER
                 textSize = 18f
@@ -297,7 +286,7 @@ object CustomCardEditorSheet {
         )
     }
 
-    private fun addChip(context: Context, onTap: () -> Unit): View = TextView(context).apply {
+    private fun addChip(context: Context, onTap: () -> Unit): View = FadingTextView(context).apply {
         text = context.getString(R.string.card_items_add)
         gravity = Gravity.CENTER
         minHeight = context.dp(44)

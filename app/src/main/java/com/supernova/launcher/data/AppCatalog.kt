@@ -27,6 +27,8 @@ sealed interface AppChange {
     data object Suspension : AppChange
 }
 
+enum class ArtUse { SHORTCUT, FOLDER, LARGE_FOLDER }
+
 class AppCatalog(
     private val context: Context,
     private val iconPacks: IconPackRepository = IconPackRepository(context)
@@ -96,7 +98,11 @@ class AppCatalog(
         val privateUser = privateSpaceUser()
         val self = android.os.Process.myUserHandle()
         val apps = launcherApps.profiles.flatMap { user ->
-            val serial = serialFor(user)
+            // Clone ids may be reused. Refresh both directions at each scan.
+            val serial = userManager.getSerialNumberForUser(user)
+            if (serial < 0) return@flatMap emptyList()
+            serialsByUser[user] = serial
+            usersBySerial[serial] = user
             val isPrivate = user == privateUser
             val isWork = user != self && !isPrivate && profiles.isWorkUser(user)
             // A locked private space shows nothing anywhere, search included.
@@ -116,7 +122,7 @@ class AppCatalog(
             }
         }.let { apps -> LabelOrder.sorted(OwnSettings.addedTo(apps, OwnSettings.app(context, ownSerial))) { it.label } }
         activityInfoByKey = infoCache
-        return apps
+        return pm.withUpdateTimes(apps)
     }
 
     // Per-app overrides pushed from the model; cache keys stay pure identity
@@ -224,15 +230,12 @@ class AppCatalog(
             iconCache.get(cacheKey)?.let { return it }
             val job = RenderJob(app, own, user, cacheKey, dated, info)
             job.kept = !app.privateSpace && !launcherApps.isPrivateUser(user)
-            if (!large) return renderLocked(job)
-            val normal = iconRenderer.resolutionScale
-            iconRenderer.resolutionScale = largeResolution
-            try {
-                return renderLocked(job)
-            } finally {
-                iconRenderer.resolutionScale = normal
-            }
+            return iconRenderer.atIconResolution(large, largeResolution) { renderLocked(job) }
         }
+    }
+
+    fun folderIconSize(large: Boolean): Int = synchronized(renderLock) {
+        iconRenderer.atIconResolution(large, largeResolution) { iconRenderer.iconSizePx }
     }
 
     // One icon to render: the app, a placed copy's own edit, its profile,
@@ -632,7 +635,7 @@ class AppCatalog(
         return listedShortcuts.icon(shortcut, shapeFor(edit), customShapeSpec)
     }
 
-    // Packages that can be the home app: Supernova, One UI Home and
+    // Packages that can be the home app: Super Launcher, One UI Home and
     // the rest. Settings' FallbackHome (the direct-boot placeholder) also
     // answers HOME, but at a negative priority, so it isn't counted.
     fun homePackages(): Set<String> = runCatching {
@@ -695,19 +698,6 @@ class AppCatalog(
     fun packMatches(packPackage: String, packageName: String, className: String): List<String> =
         iconPacks.matchesFor(packPackage, packageName, className)
 
-    // A pack drawable pushed through the normal pipeline so it matches the
-    // global shape; used for custom folder icons.
-    fun renderPackDrawable(packPackage: String, drawableName: String): Drawable? {
-        val source = packDrawable(packPackage, drawableName) ?: return null
-        return if (AppIconSource.isAppIcon(packPackage)) {
-            renderPickedAppIcon(source)
-        } else {
-            runLogged("render pack drawable") {
-                iconRenderer.renderPackArt(source, iconShape, customShapeSpec, packPackage)
-            }.getOrNull()
-        }
-    }
-
     // Any drawable pushed through the shape pipeline so launcher-action tiles
     // and snapshotted activity/shortcut icons match every other icon's shape.
     fun renderThemedDrawable(source: Drawable): Drawable? = synchronized(renderLock) {
@@ -735,36 +725,29 @@ class AppCatalog(
             }
     }
 
-    // Art picked for a folder, under the icons' glass when that is on.
-    fun renderFolderPicture(picture: android.graphics.Bitmap): Drawable? = synchronized(renderLock) {
-        runLogged("render shortcut picture") {
-            if (iconRenderer.glass == null) {
-                pickedPicture(picture, iconShape)
-            } else {
-                iconRenderer.renderFolderArt(picture.toDrawable(context.resources), iconShape, customShapeSpec)
-            }
-        }.getOrNull()
-    }
-
-    fun renderFolderPack(packPackage: String, drawableName: String): Drawable? = synchronized(renderLock) {
-        if (iconRenderer.glass == null || AppIconSource.isAppIcon(packPackage)) {
-            return renderPackDrawable(packPackage, drawableName)
+    // Folder art takes the icons' glass and, on a 2x2 tile, the same
+    // resolution as a large app. A shortcut keeps its own picture.
+    private inline fun renderArt(use: ArtUse, draw: (Boolean) -> Drawable): Drawable? = synchronized(renderLock) {
+        iconRenderer.atIconResolution(use == ArtUse.LARGE_FOLDER, largeResolution) {
+            runLogged("render picked art") { draw(use != ArtUse.SHORTCUT && iconRenderer.glass != null) }.getOrNull()
         }
-        val source = packDrawable(packPackage, drawableName) ?: return null
-        runLogged("render folder art") { iconRenderer.renderFolderArt(source, iconShape, customShapeSpec) }.getOrNull()
     }
 
-    // An app's icon picked for a folder or a launcher action, drawn as the
-    // app's own icon is on the home screen.
-    private fun renderPickedAppIcon(source: Drawable): Drawable? = synchronized(renderLock) {
-        runLogged("render picked app icon") {
-            iconRenderer.renderOwnIcon(source, iconShape, customShapeSpec, iconRenderer.glass)
-        }.getOrNull()
+    fun renderPickedPicture(picture: android.graphics.Bitmap, use: ArtUse): Drawable? = renderArt(use) { glass ->
+        if (glass) iconRenderer.renderFolderArt(picture.toDrawable(context.resources), iconShape, customShapeSpec)
+        else pickedPicture(picture, iconShape)
     }
 
-    // A picture picked for a launcher action, as one picked for an app is drawn.
-    fun renderPickedPicture(picture: android.graphics.Bitmap): Drawable? = synchronized(renderLock) {
-        runLogged("render picked picture") { pickedPicture(picture, iconShape) }.getOrNull()
+    fun renderPackDrawable(pack: String, name: String, use: ArtUse): Drawable? {
+        val source = packDrawable(pack, name) ?: return null
+        return renderArt(use) { glass ->
+            when {
+                AppIconSource.isAppIcon(pack) ->
+                    iconRenderer.renderOwnIcon(source, iconShape, customShapeSpec, iconRenderer.glass)
+                glass -> iconRenderer.renderFolderArt(source, iconShape, customShapeSpec)
+                else -> iconRenderer.renderPackArt(source, iconShape, customShapeSpec, pack)
+            }
+        }
     }
 
     // A picked picture is finished as it is: drawn across the icon shape when
@@ -816,12 +799,19 @@ class AppCatalog(
         sourceBounds: android.graphics.Rect? = null,
         options: android.os.Bundle? = null
     ) {
-        val user = requireNotNull(userForSerial(app.userSerial)) { "Unknown user ${app.userSerial}" }
+        val user = requireNotNull(launchUser(context, app.userSerial)) { "Unknown user ${app.userSerial}" }
         if (OwnSettings.started(context, app, user, sourceBounds, options)) return
         launcherApps.startMainActivity(
             ComponentName(app.packageName, app.className), user, sourceBounds, options
         )
     }
+
+    internal fun retryLaunch(
+        app: LaunchableApp,
+        bounds: android.graphics.Rect?,
+        options: android.os.Bundle?,
+        failure: RuntimeException
+    ) = retryLaunch(context, app, bounds, options, failure)
 
     fun openAppInfo(packageName: String, className: String?, userSerial: Long) {
         val user = userForSerial(userSerial)
@@ -883,8 +873,9 @@ class AppCatalog(
     fun privateSpaceInstall(): IntentSender? = profiles.privateSpaceInstall()
 
     fun userForSerial(serial: Long): UserHandle? {
+        if (serial < 0) return null
         usersBySerial[serial]?.let { return it }
-        val user = userManager.getUserForSerialNumber(serial) ?: return null
+        val user = userManager.getUserForSerialNumber(serial) ?: context.listedProfile(serial) ?: return null
         usersBySerial[serial] = user
         return user
     }
@@ -954,12 +945,46 @@ class AppCatalog(
     companion object {
         // Bumped when a render changes how an icon looks for the same
         // settings, so the disk cache starts over.
-        const val DISK_FORMAT = 8
+        const val DISK_FORMAT = 9
 
         // Marks a Large icon's copy in a cache key.
         const val LARGE_KEY = "^large"
 
         // The size charged for a cached icon that reports none of its own.
         private const val FALLBACK_ICON_PX = 192
+    }
+}
+
+// Each app with its package's last update, read in one call: LauncherActivityInfo
+// has only the install time. Read in the launcher's own profile, so an app only
+// in the work profile or the private space keeps its install time.
+private fun android.content.pm.PackageManager.withUpdateTimes(apps: List<LaunchableApp>): List<LaunchableApp> {
+    val updated = runCatching { getInstalledPackages(0).associate { it.packageName to it.lastUpdateTime } }
+        .getOrDefault(emptyMap())
+    return apps.map { it.copy(updateTime = maxOf(it.installTime, updated[it.packageName] ?: 0L)) }
+}
+
+// One icon to render: the app, a placed copy's own edit, its profile,
+// and the cache entry it goes into.
+private class RenderJob(
+    val app: LaunchableApp,
+    val own: AppOverride?,
+    val user: UserHandle,
+    val cacheKey: String,
+    val dated: Boolean,
+    val info: LauncherActivityInfo?
+) {
+    val appKey = "${app.userSerial}/${app.packageName}/${app.className}"
+}
+
+// Called under renderLock, also for custom folder artwork.
+private inline fun <T> IconRenderer.atIconResolution(large: Boolean, largeResolution: Float, render: () -> T): T {
+    if (!large) return render()
+    val normal = resolutionScale
+    resolutionScale = largeResolution
+    return try {
+        render()
+    } finally {
+        resolutionScale = normal
     }
 }

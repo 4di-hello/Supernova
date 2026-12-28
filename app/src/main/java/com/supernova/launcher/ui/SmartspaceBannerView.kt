@@ -19,7 +19,7 @@ class SmartspaceBannerView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : LinearLayout(context, attrs) {
 
-    private val primaryView = TextView(context).apply {
+    private val primaryView = FadingTextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, PRIMARY_TEXT_SP)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         maxLines = 1
@@ -27,7 +27,7 @@ class SmartspaceBannerView @JvmOverloads constructor(
         setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, SHADOW_COLOR)
     }
 
-    private val secondaryView = TextView(context).apply {
+    private val secondaryView = FadingTextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, SECONDARY_TEXT_SP)
         alpha = SECONDARY_ALPHA
         maxLines = 1

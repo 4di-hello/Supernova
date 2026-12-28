@@ -7,12 +7,13 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.data.FocusProfile
 import com.supernova.launcher.data.FocusProfiles
 import com.supernova.launcher.ui.AppChecklist
+import com.supernova.launcher.ui.FadingButton
+import com.supernova.launcher.ui.FadingTextView
 import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.Sheets
 import java.util.UUID
@@ -37,7 +38,7 @@ object FocusProfileSheet {
             orientation = LinearLayout.VERTICAL
             setPadding(padH, padV, padH, padV)
         }
-        val title = TextView(context).apply {
+        val title = FadingTextView(context).apply {
             setText(R.string.focus_profiles)
             textSize = TITLE_SP
             setTextColor(context.getColor(R.color.textPrimary))
@@ -45,7 +46,7 @@ object FocusProfileSheet {
         }
         val listHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(context).apply { addView(listHost) }
-        val addButton = MaterialButton(context).apply {
+        val addButton = FadingButton(context).apply {
             setText(R.string.focus_profile_new)
             setOnClickListener {
                 openEditor(context, viewModel, existing = null) {
@@ -226,7 +227,7 @@ object FocusProfileSheet {
                 }
             }
             addView(
-                TextView(context).apply {
+                FadingTextView(context).apply {
                     text = title
                     textSize = ROW_SP
                     setTextColor(context.getColor(R.color.textPrimary))
@@ -234,7 +235,7 @@ object FocusProfileSheet {
             )
             if (!subtitle.isNullOrBlank()) {
                 addView(
-                    TextView(context).apply {
+                    FadingTextView(context).apply {
                         text = subtitle
                         textSize = SUB_SP
                         setTextColor(context.getColor(R.color.textSecondary))

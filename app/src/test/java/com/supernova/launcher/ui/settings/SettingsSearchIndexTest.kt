@@ -11,11 +11,33 @@ class SettingsSearchIndexTest {
 
     private fun entry(label: String, row: SettingItem, description: String = "") = SettingsSearchIndex.Entry(
         sectionTitleRes = 1, row = row, sectionLabel = "Dock", itemLabel = label,
-        haystack = "${label.lowercase()} dock", description = description
+        description = description
     )
 
     private fun toggle(visibleIf: (LauncherPrefs) -> Boolean = { true }) =
         SettingItem.Toggle(2, get = { false }, set = {}, visibleIf = visibleIf)
+
+    @Test
+    fun japaneseReadingsRespectSectionVisibilityAndDescriptionPriority() {
+        val title = SettingsSearchIndex.Entry(1, toggle(), "画面", "設定")
+        val literal = entry("gamen settei", toggle())
+        val description = entry("Other", toggle(), "gamen settei")
+        val index = SettingsSearchIndex(listOf(description, title, literal, entry("画面 設定", toggle { false })))
+        val hits = index.search("gamen settei", LauncherPrefs())
+        assertEquals(listOf(literal, title, description), hits.map { it.entry })
+        assertEquals(listOf(false, false, true), hits.map { it.byDescription })
+        assertEquals(title, index.search("せってい", LauncherPrefs()).single().entry)
+    }
+
+    @Test
+    fun accentsAreOptionalInTitlesSectionsKeywordsAndDescriptions() {
+        val item = SettingsSearchIndex.Entry(1, toggle(), "Menú", "Tamaño", "Ícono", "Cuadrícula")
+        val index = SettingsSearchIndex(listOf(item))
+        val prefs = LauncherPrefs()
+        assertEquals(item, index.search("tamano menu icono", prefs).single().entry)
+        assertEquals(item, index.search("TAMAÑO", prefs).single().entry)
+        assertTrue(index.search("cuadricula", prefs).single().byDescription)
+    }
 
     @Test
     fun aRowASettingHidesIsStillFoundWithThatSetting() {

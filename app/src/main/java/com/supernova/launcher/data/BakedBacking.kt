@@ -25,6 +25,8 @@ import com.supernova.launcher.data.Pixels.rgb
 // Plain ARGB ints (Bitmap.getPixels order, unpremultiplied), so it runs in
 // unit tests without android.graphics.
 internal object BakedBacking {
+    // Classify the same artwork on the same pixel grid at every output size.
+    const val SAMPLE_SIZE = 64
 
     // What was cleared: its mean colour, for the pane's tint; the backing
     // colour it started from; which pixels it took; and the box they span
@@ -124,13 +126,13 @@ internal object BakedBacking {
 
     // The box round the picture's solid pixels, as LEFT, TOP, RIGHT,
     // BOTTOM; null for an empty picture.
-    fun contentBounds(pixels: IntArray, size: Int): IntArray? {
+    fun contentBounds(pixels: IntArray, size: Int, minAlpha: Int = SEED_ALPHA): IntArray? {
         var left = size
-        var top = size
+        var top = Int.MAX_VALUE
         var right = -1
         var bottom = -1
         for (index in pixels.indices) {
-            if (alpha(pixels[index]) < SEED_ALPHA) continue
+            if (alpha(pixels[index]) < minAlpha) continue
             val x = index % size
             val y = index / size
             if (x < left) left = x
@@ -162,15 +164,21 @@ internal object BakedBacking {
         cleared.box[LEFT] - content[LEFT] <= slack && cleared.box[TOP] - content[TOP] <= slack &&
             content[RIGHT] - cleared.box[RIGHT] <= slack && content[BOTTOM] - cleared.box[BOTTOM] <= slack
 
-    // Whether the cleared pixels fill at least share of a box's area.
-    fun covers(cleared: Cleared, box: IntArray, share: Float): Boolean {
+    // Transparent artwork inside the mask still counts towards the area.
+    // Only corners removed by the icon shape should be excluded.
+    fun covers(cleared: Cleared, box: IntArray, share: Float, mask: IntArray? = null): Boolean {
         var inside = 0
+        var area = 0
+        val width = cleared.width
         for (y in box[TOP]..box[BOTTOM]) {
-            val row = y * cleared.width
-            for (x in box[LEFT]..box[RIGHT]) if (cleared.taken[row + x]) inside++
+            val row = y * width
+            for (x in box[LEFT]..box[RIGHT]) {
+                if (mask != null && alpha(mask[row + x]) < SEED_ALPHA) continue
+                area++
+                if (cleared.taken[row + x]) inside++
+            }
         }
-        val area = (box[RIGHT] - box[LEFT] + 1) * (box[BOTTOM] - box[TOP] + 1)
-        return inside >= area * share
+        return area > 0 && inside >= area * share
     }
 
     // A tile's backing may stop this share of the size short of a side and

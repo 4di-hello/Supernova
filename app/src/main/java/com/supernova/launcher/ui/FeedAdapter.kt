@@ -11,7 +11,6 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.core.view.isNotEmpty
 import androidx.recyclerview.widget.RecyclerView
 import com.supernova.launcher.R
@@ -25,6 +24,7 @@ import com.supernova.launcher.feed.ContactsCardSource
 import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.feed.FeedOrder
 import com.supernova.launcher.feed.MediaCardSource
+import com.supernova.launcher.feed.MediaCommand
 import com.supernova.launcher.runLogged
 
 // Renders the feed pane's card list. One view type per card kind; the list is
@@ -160,12 +160,16 @@ class FeedAdapter(
             binding.mediaPlayPause.setImageResource(
                 if (state.isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play
             )
-            val controls = state.controller.transportControls
             binding.mediaPlayPause.setOnClickListener {
-                runLogged("media play or pause") { if (state.isPlaying) controls.pause() else controls.play() }
+                val command = if (state.isPlaying) MediaCommand.PAUSE else MediaCommand.PLAY
+                runLogged("media play or pause") { command.send(state.controller) }
             }
-            binding.mediaNext.setOnClickListener { runLogged("media next") { controls.skipToNext() } }
-            binding.mediaPrev.setOnClickListener { runLogged("media previous") { controls.skipToPrevious() } }
+            binding.mediaNext.setOnClickListener {
+                runLogged("media next") { MediaCommand.NEXT.send(state.controller) }
+            }
+            binding.mediaPrev.setOnClickListener {
+                runLogged("media previous") { MediaCommand.PREVIOUS.send(state.controller) }
+            }
         }
     }
 
@@ -251,7 +255,7 @@ class FeedAdapter(
                                 clipToOutline = true
                             }
                         } else {
-                            TextView(context).apply {
+                            FadingTextView(context).apply {
                                 text = contact.displayName.take(1).uppercase()
                                 gravity = Gravity.CENTER
                                 textSizeOf(R.dimen.text_title)

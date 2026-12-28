@@ -8,7 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.core.view.isVisible
+import androidx.core.view.isGone
 import com.supernova.launcher.R
 import kotlin.math.max
 import kotlin.math.min
@@ -23,13 +23,20 @@ internal fun iconOrigin(center: Float, extent: Int, size: Int, anchor: Int = siz
 // The part of an icon item `height` tall that is centred on its point: the
 // icon and its label's first line. Further label lines hang below (#346):
 // centring the whole item put a one-line label's icon half a line lower than
-// a two-line neighbour's, so icons in a row didn't share a top.
+// a two-line neighbour's, so icons in a row didn't share a top. A label
+// hidden on its own item is laid out unseen and counts as shown (#630).
 internal fun iconAnchorHeight(item: View, height: Int = item.measuredHeight): Int {
-    val label = item.findViewById<TextView>(R.id.label)?.takeIf { it.isVisible }
+    val label = item.findViewById<TextView>(R.id.label)?.takeIf { !it.isGone }
     val layout = label?.layout ?: return height
     val lines = if (label.maxLines > 0) minOf(layout.lineCount, label.maxLines) else layout.lineCount
-    return if (lines <= 1) height else height - (layout.getLineTop(lines) - layout.getLineTop(1))
+    val room = label.measuredHeight - label.compoundPaddingTop - label.compoundPaddingBottom
+    return if (lines <= 1) height else height - hangingLabelHeight(room, layout.getLineTop(1), layout.getLineTop(lines))
 }
+
+// Only the part of a wrapped label actually measured below line one can
+// hang below the anchor. Subtracting a clipped line lowers the icon (#654).
+internal fun hangingLabelHeight(room: Int, firstBottom: Int, lastBottom: Int): Int =
+    (min(room, lastBottom) - firstBottom).coerceAtLeast(0)
 
 // A widget's left (or top) edge along one side of the canvas: `cell` cells of
 // the `count` across `extent`, then `inset` in. Cells are whole pixels, as the
@@ -105,6 +112,10 @@ class WorkspaceCanvas @JvmOverloads constructor(
     // their own (home edit mode, #348): the canvas keeps the whole stream,
     // so a tap is a tap on the page and a long-press lifts it.
     var itemsInert: () -> Boolean = { false }
+
+    // A dock widget uses the same cell layout, without publishing the dock's
+    // dimensions as the desktop's available icon space.
+    var dockRow = false
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
         itemsInert() || super.onInterceptTouchEvent(ev)
@@ -190,7 +201,7 @@ class WorkspaceCanvas @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
-        fitIcons(width, height)
+        if (!dockRow) fitIcons(width, height)
         for (i in 0 until childCount) {
             val params = getChildAt(i).layoutParams as? WidgetParams ?: continue
             params.leftMargin = widgetOrigin(params.cellX, params.cols, width, params.inset)

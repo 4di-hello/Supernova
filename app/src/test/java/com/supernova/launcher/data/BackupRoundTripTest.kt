@@ -23,6 +23,14 @@ import kotlin.reflect.full.primaryConstructor
 // backup/restore: the payload must round-trip every field, and writeAll must
 // persist one key per LauncherPrefs property.
 class BackupRoundTripTest {
+    @Test
+    fun automaticBackupDatesReadBothFileNames() {
+        val time = 1700000000000L
+        for (name in listOf("layout-$time.json", "layout-$time-abc-123.json")) {
+            assertEquals(time, autoBackupTime(name))
+        }
+        org.junit.Assert.assertNull(autoBackupTime("layout-invalid.json"))
+    }
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -114,6 +122,7 @@ class BackupRoundTripTest {
         homeSearch = true,
         homeButtonAction = "EXPAND_NOTIFICATIONS",
         searchBarConfig = """{"desktop":{"placement":"DOCK_ABOVE","chips":["VOICE","DATE"]}}""",
+        popupShortcuts = false,
         popupNotifications = false,
         popupCardBg = true,
         popupGroupShortcuts = true,
@@ -282,16 +291,18 @@ class BackupRoundTripTest {
              "model":{"version":5,"items":[
                {"id":"a","itemType":"APP","label":"A","packageName":"p","className":"c"}
              ],"pageCount":1,"defaultPage":0},
-             "prefs":{"gridRows":5,"gridCols":4}}
+             "prefs":{"gridRows":5,"gridCols":4,"popupNotifications":false}}
         """.trimIndent()
         val decoded = json.decodeFromString<BackupPayload>(raw)
         // New item fields default to null.
         val item = decoded.model.items.single()
         assertEquals(null, item.intentUri)
         assertEquals(null, item.iconBase64)
+        assertEquals(false, decoded.prefs.popupNotifications)
         // New prefs fall back to their declared defaults.
         assertEquals(false, decoded.prefs.themedIcons)
         assertEquals(false, decoded.prefs.folderBadges)
+        assertEquals(true, decoded.prefs.popupShortcuts)
         assertEquals(LockMethod.ACCESSIBILITY, decoded.prefs.lockMethod)
         assertEquals(com.supernova.launcher.ui.AnimationSpeed.RELAXED, decoded.prefs.animationSpeed)
         assertEquals(0, decoded.prefs.dockPaddingH)

@@ -2,7 +2,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
-    <!-- The Activities picker (widget sheet > Supernova > Activities) lists
+    <!-- The Activities picker (widget sheet > Super Launcher > Activities) lists
          every installed package, as a launcher's does: the activity people
          pick is often in one with no drawer icon (a system settings screen),
          which no <queries> entry can name ahead of time. -->
@@ -16,8 +16,7 @@
          used by the contacts search provider (and the feed's starred
          contacts card). -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- Runtime-gated; asked for the first time a Direct dial shortcut
-         (an ACTION_CALL intent from the Contacts app) is tapped. -->
+    <!-- Requested on the first direct dial shortcut or contact call from search. -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- The popup menu's optional Close app / Relaunch rows. -->
@@ -26,7 +25,7 @@
          tasks and a gesture runs one (data/TaskerTasks). Asked for only when
          Tasker's Tasks group is opened there. -->
     <uses-permission android:name="net.dinglisch.android.tasker.PERMISSION_RUN_TASKS" />
-    <!-- Wallpapers > Image from files sets the framed image itself, on the
+    <!-- Wallpapers sets a framed gallery or file image directly on the
          home screen, the lock screen or both (install-time). -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- The drawer popup's Uninstall row and the Uninstall drop target fire
@@ -34,7 +33,7 @@
          silently unless the caller holds this (install-time) permission. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Only for Settings > Icons & labels > Test notification badge, which
-         posts one notification from Supernova itself; asked for from that
+         posts one notification from Super Launcher itself; asked for from that
          row. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Optional biometric / device-credential gates for locked folders,
@@ -203,9 +202,9 @@
             android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.settings" />
 
-        <!-- The "Supernova Settings" entry in Supernova's own drawer
+        <!-- The "Super Settings" entry in Super Launcher's own drawer
              (OwnSettings), hideable via Hide apps. No LAUNCHER filter: other
-             launchers and pickers see one entry for the app, Supernova itself,
+             launchers and pickers see one entry for the app, Super Launcher itself,
              where a picker that kept one entry per app showed only Settings
              (#518). The alias stays, under its name, so icons, groups and
              hidden-app choices made when it was a launcher entry still find it.
@@ -268,7 +267,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Wallpapers > Image from files: frame the image, then set it on
+        <!-- Wallpapers: frame a gallery or file image, then set it on
              the home screen, the lock screen or both. It opens over the
              launcher in the home task, so Home closes it. Rotation only
              re-fits the image. -->
@@ -278,6 +277,23 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@style/Theme.Supernova.WallpaperCrop" />
+
+        <!-- "Super Launcher action": the launcher's actions as shortcuts other apps
+             place (#591) - KWGT's touch actions, Tasker, other launchers'
+             shortcut pickers. What it answers opens LauncherActivity, which
+             runs only the actions offered here (ExternalActions). -->
+        <activity
+            android:name=".ActionShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/action_shortcut_label"
+            android:theme="@style/Theme.Supernova.Overlay">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <!-- Lets other apps ask to pin a shortcut or widget to the home screen;
              the system only delivers these to the default launcher. -->
@@ -289,7 +305,7 @@
             android:theme="@style/Theme.Supernova.Transparent">
             <intent-filter>
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIRM_PIN" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

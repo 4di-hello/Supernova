@@ -4,7 +4,6 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.LinearLayout
 import androidx.core.widget.doAfterTextChanged
-import com.google.android.material.chip.Chip
 import com.supernova.launcher.R
 import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.CustomShapeSpec
@@ -45,7 +44,7 @@ internal class AppEditDraft(
 
     private val context = binding.root.context
     private val prefs: LauncherPrefs = viewModel.state.value.prefs
-    private val accent = ThemeEngine.accentColor(context, prefs.accentColor)
+    private val accent = ThemeEngine.accentColor(context, prefs)
     private val swatches = mutableListOf<Pair<IconShape?, ShapeSwatchView>>()
     private var savedEdit: AppOverride? = null
     private var previewJob: Job? = null
@@ -158,7 +157,7 @@ internal class AppEditDraft(
         val texts = changes.ifEmpty { listOf(context.getString(R.string.edit_no_changes)) }
         texts.forEach { text ->
             group.addView(
-                Chip(context).apply {
+                FadingChip(context).apply {
                     this.text = text
                     isClickable = false
                     isCheckable = false

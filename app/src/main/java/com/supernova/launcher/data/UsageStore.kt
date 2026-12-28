@@ -46,6 +46,10 @@ object UsageKeys {
     val externalBackupTreeUri: Preferences.Key<String> = stringPreferencesKey("external_backup_tree_uri")
     val externalBackupLastMs: Preferences.Key<Long> = longPreferencesKey("external_backup_last_ms")
 
+    // The tab last picked over the empty search window's apps (#590), by
+    // name. Never in the main store, so not in `all`.
+    val searchAppTab: Preferences.Key<String> = stringPreferencesKey("search_app_tab")
+
     val all: List<Preferences.Key<*>> = listOf(
         launchCounts, recentLaunches, dockPageState, searchRecents,
         externalBackupTreeUri, externalBackupLastMs

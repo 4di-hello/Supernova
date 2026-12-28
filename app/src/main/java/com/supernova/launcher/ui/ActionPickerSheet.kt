@@ -59,11 +59,19 @@ class ActionPickerSheet private constructor(
     private val context: Context,
     private val viewModel: LauncherViewModel,
     private val actions: List<GestureAction>,
-    // Only the Apps list, with no tabs: a feed card's apps and shortcuts.
-    private val appsOnly: Boolean,
+    private val lists: Lists,
     private val preferredApp: LaunchableApp?,
     private val onPick: (ActionPick) -> Unit
 ) {
+
+    enum class Lists {
+        ALL,
+        // Only the Apps list, with no tabs: a feed card's apps and shortcuts.
+        APPS,
+        // Only the given actions, with no tabs, no Nothing and no
+        // Activities: the shortcut screen other apps open (#591).
+        ACTIONS
+    }
 
     // keys: what a search matches - the label, plus the app's name for a
     // shortcut screen.
@@ -71,7 +79,7 @@ class ActionPickerSheet private constructor(
     // user/package/class key.
     private var opened: String? = null
     private var activitiesOpened: String? = null
-    private val appRowBuilder = PickerAppRows(context, viewModel, offerTasks = !appsOnly)
+    private val appRowBuilder = PickerAppRows(context, viewModel, offerTasks = lists != Lists.APPS)
     private var rebuildApps: (focus: String?) -> Unit = {}
 
     // The apps that open in the list (an arrow at the end): those with
@@ -92,27 +100,32 @@ class ActionPickerSheet private constructor(
         onPick(pick)
     }
 
-    private fun show(title: CharSequence) {
+    private fun show(title: CharSequence): android.app.Dialog {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, context.dp(BOTTOM_PADDING_DP))
         }
-        LayoutInflater.from(context).inflate(R.layout.sheet_handle, root, true)
-        root.addView(TextView(context, null, 0, R.style.SheetTitle).apply { text = title })
+        val inflater = LayoutInflater.from(context)
+        inflater.inflate(R.layout.sheet_handle, root, true)
+        val heading = inflater.inflate(R.layout.sheet_title, root, false) as TextView
+        heading.text = title
+        root.addView(heading)
         val list = RecyclerView(context).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = this@ActionPickerSheet.adapter
         }
-        val search = LayoutInflater.from(context).inflate(R.layout.sheet_picker_search, root, false) as EditText
+        val search = inflater.inflate(R.layout.sheet_picker_search, root, false) as EditText
         root.addView(search)
-        if (appsOnly) {
-            val refilter = showSearchable(root, search, list) { appRows() }
+        if (lists != Lists.APPS) search.setHint(R.string.search_hint)
+        if (lists != Lists.ALL) {
+            val refilter = showSearchable(root, search, list) {
+                if (lists == Lists.APPS) appRows() else launcherRows()
+            }
             rebuildApps = { focus -> refilter(false, focus) }
-            return
+            return sheet
         }
         // The search sits over the tabs and narrows whichever one is showing;
         // a tab switch keeps the query. Each tab's rows are built once.
-        search.setHint(R.string.search_hint)
         val tabs = TabLayout(context).apply {
             tabMode = TabLayout.MODE_FIXED
             tabGravity = TabLayout.GRAVITY_FILL
@@ -140,6 +153,7 @@ class ActionPickerSheet private constructor(
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
+        return sheet
     }
 
     // Rows under a search field, as Select apps has: typing narrows the list
@@ -154,7 +168,7 @@ class ActionPickerSheet private constructor(
         list: RecyclerView,
         rows: () -> List<PickerRow>
     ): (toTop: Boolean, focus: String?) -> Unit {
-        val empty = TextView(context).apply {
+        val empty = FadingTextView(context).apply {
             setTextColor(context.getColor(R.color.textSecondary))
             textSize = LABEL_SP
             gravity = Gravity.CENTER
@@ -214,7 +228,8 @@ class ActionPickerSheet private constructor(
     }
 
     private fun launcherRows(): List<PickerRow> {
-        val none = PickerRow(null, context.getString(R.string.swipe_none)) { picked(ActionPick.None) }
+        val none = PickerRow({ null }, context.getString(R.string.swipe_none)) { picked(ActionPick.None) }
+            .takeIf { lists == Lists.ALL }
         val offered = com.supernova.launcher.gesture.ActionShortcut.offered(
             actions, viewModel.appCatalog().hasPrivateSpace()
         )
@@ -226,7 +241,7 @@ class ActionPickerSheet private constructor(
             // The same shaped tile the action gets as a home icon.
             val tile = AppCompatResources.getDrawable(context, ActionIcons.of(action))
                 ?.let { viewModel.appCatalog().renderActionTile(it) }
-            PickerRow(tile, label) {
+            PickerRow({ tile }, label) {
                 when {
                     folderItem -> picked(ActionPick.FolderItem(0, label))
                     action == GestureAction.JUMP_TO_PAGE ->
@@ -239,17 +254,17 @@ class ActionPickerSheet private constructor(
         }
         // Last, as in the add sheet's launcher group: any app's exported
         // activity, picked from the same Activities list.
-        val activities = (context as? ComponentActivity)?.let { host ->
+        val activities = (context as? ComponentActivity)?.takeIf { lists == Lists.ALL }?.let { host ->
             val tile = AppCompatResources.getDrawable(context, ActionIcons.of(GestureAction.LAUNCH_INTENT))
                 ?.let { viewModel.appCatalog().renderActionTile(it) }
-            PickerRow(tile, context.getString(R.string.add_category_activities)) {
+            PickerRow({ tile }, context.getString(R.string.add_category_activities)) {
                 ActivitiesPickerSheet.show(host, WidgetPickerIcons.of(viewModel.appCatalog())) { pick ->
                     val intent = Intent().setComponent(pick.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     picked(ActionPick.Activity(intent.toUri(Intent.URI_INTENT_SCHEME), pick.label))
                 }
             }
         }
-        return listOf(none) + actionRows + listOfNotNull(activities)
+        return listOfNotNull(none) + actionRows + listOfNotNull(activities)
     }
 
     private val preferredShortcuts: () -> List<PickerRow> = {
@@ -260,7 +275,7 @@ class ActionPickerSheet private constructor(
             viewModel.appCatalog().appShortcuts(app.packageName, app.userSerial).map { info ->
                 val shortName = (info.shortLabel ?: info.longLabel ?: info.id).toString()
                 val label = "${app.label}: $shortName"
-                val icon = viewModel.appCatalog().shortcutIcon(info) ?: viewModel.appCatalog().iconFor(app)
+                val icon = { viewModel.appCatalog().shortcutIcon(info) ?: viewModel.appCatalog().iconFor(app) }
                 PickerRow(icon, label, listOf(label, shortName, app.label)) {
                     picked(ActionPick.Shortcut(app, info.id, label))
                 }
@@ -274,9 +289,9 @@ class ActionPickerSheet private constructor(
             val isOpen = key == opened
             val opens = isOpen ||
                 com.supernova.launcher.data.ShortcutPublishers.key(app.userSerial, app.packageName) in publishers ||
-                (!appsOnly && com.supernova.launcher.data.TaskerTasks.isTasker(app.packageName))
+                (lists != Lists.APPS && com.supernova.launcher.data.TaskerTasks.isTasker(app.packageName))
             val head = PickerRow(
-                viewModel.appCatalog().iconFor(app), app.label,
+                { viewModel.appCatalog().iconFor(app) }, app.label,
                 look = if (isOpen) RowLook.OPENED else RowLook.PLAIN,
                 opens = if (opens) Opening(key, isOpen) else null
             ) { pickAppOrShortcut(app) }
@@ -297,7 +312,7 @@ class ActionPickerSheet private constructor(
             }
             // Tasker opens for its tasks even with no shortcuts.
             viewModel.appCatalog().appShortcuts(app.packageName, app.userSerial).isEmpty() &&
-                (appsOnly || !com.supernova.launcher.data.TaskerTasks.isTasker(app.packageName)) ->
+                (lists == Lists.APPS || !com.supernova.launcher.data.TaskerTasks.isTasker(app.packageName)) ->
                 picked(ActionPick.App(app))
             else -> {
                 opened = key
@@ -332,7 +347,7 @@ class ActionPickerSheet private constructor(
             .map { (info, label) ->
                 val component = ComponentName(info.activityInfo.packageName, info.activityInfo.name)
                 val appName = runCatching { info.activityInfo.applicationInfo.loadLabel(pm).toString() }.getOrNull()
-                PickerRow(runCatching { info.loadIcon(pm) }.getOrNull(), label, listOfNotNull(label, appName)) {
+                PickerRow({ runCatching { info.loadIcon(pm) }.getOrNull() }, label, listOfNotNull(label, appName)) {
                     picked(ActionPick.Legacy(component, label))
                 }
             }
@@ -356,11 +371,10 @@ class ActionPickerSheet private constructor(
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val context = parent.context
             val icon = ImageView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-            val label = TextView(context).apply {
+            val label = FadingTextView(context).apply {
                 textSize = LABEL_SP
                 setTextColor(textColor)
                 maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
             }
             val arrow = ImageView(context).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -414,7 +428,7 @@ class ActionPickerSheet private constructor(
             )
             holder.arrow.visibility = if (row.opens == null) View.GONE else View.VISIBLE
             holder.arrow.rotation = if (row.opens?.isOpen == true) ARROW_UP_DEGREES else 0f
-            holder.icon.setImageDrawable(row.icon)
+            holder.icon.setImageDrawable(row.icon())
             holder.root.isClickable = row.look != RowLook.HEADER
             val choice = row.look != RowLook.HEADER
             // A row's failure is noted for the crash log and the picker stays up.
@@ -450,7 +464,7 @@ class ActionPickerSheet private constructor(
             actions: List<GestureAction>,
             preferredApp: LaunchableApp? = null,
             onPick: (ActionPick) -> Unit
-        ) = ActionPickerSheet(context, viewModel, actions, appsOnly = false, preferredApp, onPick).show(title)
+        ) = ActionPickerSheet(context, viewModel, actions, Lists.ALL, preferredApp, onPick).show(title)
 
         // Apps alone, with icons: tapping one offers it or one of its own
         // shortcuts, as the gesture picker's Apps tab does.
@@ -459,6 +473,17 @@ class ActionPickerSheet private constructor(
             viewModel: LauncherViewModel,
             title: CharSequence,
             onPick: (ActionPick) -> Unit
-        ) = ActionPickerSheet(context, viewModel, emptyList(), appsOnly = true, preferredApp = null, onPick).show(title)
+        ) = ActionPickerSheet(context, viewModel, emptyList(), Lists.APPS, preferredApp = null, onPick).show(title)
+
+        // The given actions alone. Returns the sheet, so the caller can
+        // tell a pick from the sheet just being closed.
+        fun showActions(
+            context: Context,
+            viewModel: LauncherViewModel,
+            title: CharSequence,
+            actions: List<GestureAction>,
+            onPick: (ActionPick) -> Unit
+        ): android.app.Dialog =
+            ActionPickerSheet(context, viewModel, actions, Lists.ACTIONS, preferredApp = null, onPick).show(title)
     }
 }

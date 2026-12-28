@@ -15,8 +15,13 @@ import com.supernova.launcher.R
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.databinding.FolderFooterBinding
+import com.supernova.launcher.ui.FadingTextView
+import com.supernova.launcher.ui.applyFooterColors
 import com.supernova.launcher.ui.BadgeLook
+import com.supernova.launcher.ui.BottomChrome
 import com.supernova.launcher.ui.DockBgStyle
+import com.supernova.launcher.ui.DrawerTabSlot
 import com.supernova.launcher.ui.FolderIconDrawable
 import com.supernova.launcher.ui.FolderPreviewStyle
 import com.supernova.launcher.ui.IconFitRoom
@@ -24,7 +29,9 @@ import com.supernova.launcher.ui.LabelContext
 import com.supernova.launcher.ui.LabelStyler
 import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.MenuPlace
+import com.supernova.launcher.ui.ScreenCorners
 import com.supernova.launcher.ui.SearchBarButtons
+import com.supernova.launcher.ui.alignSearchBarDate
 import com.supernova.launcher.ui.SearchBarChip
 import com.supernova.launcher.ui.SearchBarConfig
 import com.supernova.launcher.ui.SearchBarView
@@ -35,6 +42,7 @@ import com.supernova.launcher.ui.textSizeOf
 import com.supernova.launcher.ui.theme.StyleConfig
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
+import com.supernova.launcher.ui.theme.SurfaceShapes
 
 // Renders one PreviewKind from a LauncherPrefs snapshot. bind() rebuilds the
 // tree and resolves surface colors (committed prefs only); tick() runs on
@@ -82,7 +90,6 @@ class SettingsPreviewView @JvmOverloads constructor(
     // a tick can move radius, shadow and the name without rebuilding.
     private var folderCard: View? = null
     private var folderCardBg: android.graphics.drawable.Drawable? = null
-    private var folderTitleView: TextView? = null
     // Search preview: the result rows keyed by the toggle that owns them, so a
     // tick can show and hide them without rebuilding the window.
     private val searchRows = mutableMapOf<String, View>()
@@ -106,15 +113,13 @@ class SettingsPreviewView @JvmOverloads constructor(
     private val listIconViews = mutableListOf<PreviewIcon>()
     // Home strip: the row its padding bar insets.
     private var homeRow: View? = null
-    // Dock: whether its background runs to the edges with square bottom
-    // corners (behind the navigation bar, or not inset).
-    private var dockSquareBottom = false
+    // Only a dock behind navigation takes the screen's bottom corners.
+    private var dockScreenCorners: ScreenCorners? = null
     // Folder window: its cells, re-sized as the icon size bar moves, the
     // column count they were laid out for, and the app count by the name.
     private val folderCells = mutableListOf<View>()
     private var folderColumnCount = 0
-    private var folderNameRow: View? = null
-    private var folderCountView: View? = null
+    private var folderFooter: FolderFooterBinding? = null
     // Icons & labels: the badged icon, re-badged as the badge bars move,
     // and the icon that wears the swipe mark.
     private var badgeIcon: ImageView? = null
@@ -139,7 +144,6 @@ class SettingsPreviewView @JvmOverloads constructor(
         surfaceBg = null
         folderCard = null
         folderCardBg = null
-        folderTitleView = null
         searchRows.clear()
         searchFillsScreen = false
         searchAppsSecondRow = null
@@ -152,11 +156,10 @@ class SettingsPreviewView @JvmOverloads constructor(
         drawerTabsView = null
         listIconViews.clear()
         homeRow = null
-        dockSquareBottom = false
+        dockScreenCorners = null
         folderCells.clear()
         folderColumnCount = 0
-        folderNameRow = null
-        folderCountView = null
+        folderFooter = null
         badgeIcon = null
         badgeRaw = null
         swipeIcon = null
@@ -316,7 +319,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             surfaceBg, withAlpha(storedAlpha(prefs, SurfaceId.DOCK) ?: prefs.dockBgOpacity)
         )
         // The radius bar ticks here too.
-        if (prefs.dockBgStyle == DockBgStyle.ROUNDED) roundDock(dp(prefs.dockBgRadius).toFloat())
+        roundDock(if (prefs.dockBgStyle == DockBgStyle.ROUNDED) dp(prefs.dockBgRadius).toFloat() else 0f)
         slotViews.forEachIndexed { index, slot ->
             slot.visibility = if (index < prefs.dockCount) VISIBLE else GONE
         }
@@ -341,11 +344,8 @@ class SettingsPreviewView @JvmOverloads constructor(
 
     private fun roundDock(radius: Float) {
         val bg = surfaceBg as? GradientDrawable ?: return
-        if (dockSquareBottom) {
-            bg.cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
-        } else {
-            bg.cornerRadius = radius
-        }
+        val corners = dockScreenCorners ?: ScreenCorners.NONE
+        bg.cornerRadii = SurfaceShapes.drawableRadii(corners.dockRadii(radius, behindNav = dockScreenCorners != null))
     }
 
     private fun tickFolder(prefs: LauncherPrefs) {
@@ -361,8 +361,8 @@ class SettingsPreviewView @JvmOverloads constructor(
         }
         sizeIcons(scale)
         styleLabels(prefs, visible = prefs.folderLabels, context = LabelContext.FOLDER)
-        folderNameRow?.visibility = if (prefs.folderShowName) VISIBLE else GONE
-        folderCountView?.visibility = if (prefs.folderShowCount) VISIBLE else GONE
+        folderFooter?.root?.visibility = if (prefs.folderShowName) VISIBLE else GONE
+        folderFooter?.folderCount?.visibility = if (prefs.folderShowCount) VISIBLE else GONE
         val glass = com.supernova.launcher.data.GlassPrefs.folder(prefs)
         folderCard?.elevation = if (prefs.folderShadow && glass == null) dp(FOLDER_ELEVATION_DP).toFloat() else 0f
         // Radius rides the style config, so the slider lands here too.
@@ -470,10 +470,12 @@ class SettingsPreviewView @JvmOverloads constructor(
                 context.getString(R.string.preview_popup_notification)
             ) {}
         }
-        menu.addShortcut(context.getString(R.string.search_demo_shortcut), apps.lastOrNull()?.second?.copied()) {}
         menu.addRow(context.getString(R.string.app_info), R.drawable.ic_menu_info, MenuPlace.APP_INFO) {}
         menu.addRow(context.getString(R.string.uninstall), R.drawable.ic_menu_uninstall, MenuPlace.REMOVE) {}
         menu.addRow(context.getString(R.string.edit), R.drawable.ic_menu_edit) {}
+        menu.addShortcuts(prefs.popupShortcutMode, listOf(context.getString(R.string.search_demo_shortcut))) { label ->
+            menu.addShortcut(label, apps.lastOrNull()?.second?.copied()) {}
+        }
         return menu.previewView().apply {
             isClickable = false
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -569,7 +571,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         field.addView(icon, LinearLayout.LayoutParams(dp(DRAWER_ICON_DP), dp(DRAWER_ICON_DP)).apply {
             marginEnd = dp(DRAWER_ICON_GAP_DP)
         })
-        field.addView(TextView(context).apply {
+        field.addView(FadingTextView(context).apply {
             if (SearchBarConfig.decode(prefs.searchBarConfig).drawer.hint) setText(R.string.drawer_search_hint)
             textSize = DRAWER_HINT_SP
             maxLines = 1
@@ -585,6 +587,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             )
         }
         if (buttons.isNotEmpty()) field.setPaddingRelative(dp(SEARCH_BAR_INSET_DP), 0, dp(DRAWER_BUTTON_END_DP), 0)
+        alignSearchBarDate(field, dp(DRAWER_ICON_DP))
         drawerField = field
         drawerFieldPill = pill
         drawerFieldIcon = icon
@@ -732,9 +735,10 @@ class SettingsPreviewView @JvmOverloads constructor(
         styleAlpha = StyleConfig.decode(prefs.styleConfig).styleFor(SurfaceId.DOCK).alpha
 
         val bg = prefs.dockBgStyle != DockBgStyle.NONE
-        val behindNav = bg && prefs.dockBgBehindNav
-        val fullBleed = bg && !prefs.dockBgPadding && !behindNav
-        dockSquareBottom = behindNav || fullBleed
+        val slot = BottomChrome.barSlot(SearchBarConfig.decode(prefs.searchBarConfig).desktop, prefs.dockEnabled)
+        val edge = BottomChrome.edgeToEdge(prefs, slot)
+        val behindNav = edge && prefs.dockBgBehindNav
+        if (behindNav) dockScreenCorners = ScreenCorners.of(rootWindowInsets)
         val nav = navBarInset()
         val bar = newRow()
         val bgPadV = if (bg) dp(DOCK_BG_PADDING_V_DP) else 0
@@ -742,9 +746,9 @@ class SettingsPreviewView @JvmOverloads constructor(
             dp(prefs.dockPaddingH), dp(prefs.dockPaddingV) + bgPadV,
             dp(prefs.dockPaddingH), dp(prefs.dockPaddingV) + bgPadV + if (behindNav) nav else 0
         )
-        dockBackground(prefs, resolved)?.let { drawable ->
-            surfaceBg = drawable
-            bar.background = drawable
+        if (bg) {
+            surfaceBg = GradientDrawable()
+            bar.background = surfaceBg
         }
         // Every slot the dock can have, Big grid's included; binding shows
         // dockCount of them.
@@ -753,17 +757,16 @@ class SettingsPreviewView @JvmOverloads constructor(
         val apps by lazy { sampleApps(viewModel, slots) }
         repeat(slots) { index ->
             val (label, icon) = dockSlot(index, own) { apps } ?: return@repeat
-            // A dock item's own padding, which its box stays inside, so a
-            // big icon stops growing where the dock's does.
+            // The whole slot width is available to the icon, as in the dock.
             val column = iconColumn(icon, label, keepInsideSlot = true)
             val padV = dp(DOCK_SLOT_PADDING_V_DP + DOCK_ITEM_PADDING_V_DP)
-            column.setPadding(dp(DOCK_ITEM_PADDING_H_DP), padV, dp(DOCK_ITEM_PADDING_H_DP), padV)
+            column.setPadding(0, padV, 0, padV)
             slotViews += column
             bar.addView(column, slotParams())
         }
-        addDockContent(bar, side = if (!bg || dockSquareBottom) 0 else dp(DOCK_SIDE_MARGIN_DP), bottom = when {
+        addDockContent(bar, side = if (!bg || edge) 0 else dp(DOCK_SIDE_MARGIN_DP), bottom = when {
             behindNav -> 0
-            fullBleed -> nav
+            edge -> nav
             else -> nav + dp(DOCK_SIDE_MARGIN_DP)
         })
     }
@@ -824,22 +827,6 @@ class SettingsPreviewView @JvmOverloads constructor(
         )
     }
 
-    // The dock's background, its bottom corners square when it runs to the
-    // edges (LauncherActivity.dockBackgroundDrawable).
-    private fun dockBackground(
-        prefs: LauncherPrefs,
-        resolved: com.supernova.launcher.ui.theme.ResolvedSurface
-    ): Drawable? {
-        val radius = when (prefs.dockBgStyle) {
-            DockBgStyle.NONE -> return null
-            DockBgStyle.ROUNDED -> dp(prefs.dockBgRadius).toFloat()
-            DockBgStyle.SQUARE -> 0f
-        }
-        return com.supernova.launcher.ui.theme.SurfaceShapes.background(
-            resolved.surface, if (dockSquareBottom) floatArrayOf(radius, radius, 0f, 0f) else null, radius
-        )
-    }
-
     // The navigation bar's height, which the dock clears or runs under.
     private fun navBarInset(): Int =
         androidx.core.view.ViewCompat.getRootWindowInsets(this)
@@ -893,7 +880,8 @@ class SettingsPreviewView @JvmOverloads constructor(
                 icons, dp(64),
                 style = prefs.folderPreviewStyle,
                 plateColor = FolderIconDrawable.plateColor(
-                    prefs.folderMatchWindowColor, prefs.folderPlateColor, resolved.surface
+                    prefs.folderMatchWindowColor, prefs.folderPlateColor, resolved.surface,
+                    FolderIconDrawable.settingsPlate(context)
                 ),
                 shape = FolderIconDrawable.plateShape(prefs.folderIconShape, prefs),
                 customSpec = com.supernova.launcher.data.CustomShapeSpec.decode(prefs.iconShapeCustom),
@@ -903,7 +891,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                 glass = FolderIconDrawable.glassFor(prefs),
                 shadow = prefs.iconShadow
             )
-        // Badge folders: the members' count on the folder's icon.
+        // Folder badges: the members' count on the folder's icon.
         val first = sample.firstOrNull()?.first
         image.setImageDrawable(
             if (prefs.badges && prefs.folderBadges && first != null) {
@@ -933,11 +921,11 @@ class SettingsPreviewView @JvmOverloads constructor(
         )
         folderCardBg = background
 
+        val pad = resources.getDimensionPixelSize(R.dimen.space_ms)
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackground(background)
-            val pad = dp(FOLDER_CARD_PAD_DP)
-            setPadding(pad, pad, pad, pad)
+            setPadding(0, pad, 0, resources.getDimensionPixelSize(R.dimen.space_xs))
         }
         folderCard = card
 
@@ -968,16 +956,15 @@ class SettingsPreviewView @JvmOverloads constructor(
                 folderCells += column
                 cells.addView(column, LinearLayout.LayoutParams(cell, LinearLayout.LayoutParams.WRAP_CONTENT))
             }
-            card.addView(
-                cells,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { gravity = Gravity.CENTER_HORIZONTAL }
-            )
+            val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+            card.addView(cells, LinearLayout.LayoutParams(wrap, wrap).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setMargins(pad, 0, pad, 0)
+                if (rowIndex == 1) bottomMargin = resources.getDimensionPixelSize(R.dimen.space_sm)
+            })
         }
 
-        card.addView(folderNameRow(resolved), matchWidth())
+        addFolderFooter(card, resolved.text)
 
         // IMMERSIVE fills the screen over a scrim; the stage shows that rather
         // than pretending the card just got wider.
@@ -993,35 +980,22 @@ class SettingsPreviewView @JvmOverloads constructor(
         return FitWidthFrame(context).apply { addView(stage) }
     }
 
-    // The name under the grid, as the window has it (popup_folder.xml),
-    // with the app count beside it when asked for.
-    private fun folderNameRow(resolved: com.supernova.launcher.ui.theme.ResolvedSurface): View {
-        val title = TextView(context).apply {
-            text = context.getString(R.string.folder)
-            maxLines = 1
-            setTextColor(resolved.text)
-            textSizeOf(R.dimen.text_body)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(dp(FOLDER_TITLE_PAD_DP), dp(FOLDER_TITLE_PAD_DP), dp(FOLDER_TITLE_PAD_DP), 0)
+    // Use the popup's footer without letting the sample open the keyboard.
+    private fun addFolderFooter(card: LinearLayout, textColor: Int) {
+        val footer = FolderFooterBinding.inflate(android.view.LayoutInflater.from(context), card, false)
+        folderFooter = footer
+        footer.applyFooterColors(textColor)
+        footer.folderTitle.apply {
+            setText(R.string.folder)
+            isFocusable = false
+            isClickable = false
+            isLongClickable = false
+            keyListener = null
         }
-        folderTitleView = title
-        // The app count beside it, when asked for (popup_folder.xml).
-        val count = TextView(context).apply {
-            text = com.supernova.launcher.AppFormat.number(context, FOLDER_SAMPLE_APPS)
-            maxLines = 1
-            textSizeOf(R.dimen.text_secondary)
-            setTextColor((FOLDER_COUNT_ALPHA shl 24) or (resolved.text and 0xFFFFFF))
-            setPadding(dp(FOLDER_COUNT_PAD_DP), dp(FOLDER_TITLE_PAD_DP), dp(FOLDER_COUNT_PAD_DP), 0)
-        }
-        folderCountView = count
-        val nameRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(count)
-        }
-        folderNameRow = nameRow
-        return nameRow
+        footer.folderEditButton.visibility = VISIBLE
+        footer.folderEditButton.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        footer.folderCount.text = com.supernova.launcher.AppFormat.number(context, FOLDER_SAMPLE_APPS)
+        card.addView(footer.root, matchWidth())
     }
 
     // Search demo: the window as it opens, with a stock query and
@@ -1115,13 +1089,12 @@ class SettingsPreviewView @JvmOverloads constructor(
 
     // The providers' marks under the web row, as the chips set them.
     private fun searchMarks(prefs: LauncherPrefs, resolved: com.supernova.launcher.ui.theme.ResolvedSurface): View? {
-        if (com.supernova.launcher.search.SearchChip.decode(prefs.searchChips).isEmpty()) return null
-        val marks = com.supernova.launcher.ui.FrequentAppsRowView(context)
-        marks.bind(
+        if (!com.supernova.launcher.ui.SearchMarks.hasProviders(prefs)) return null
+        val marks = com.supernova.launcher.ui.SearchMarksView(context)
+        marks.bindProviders(
             com.supernova.launcher.ui.SearchMarks.entries(
                 context, prefs, com.supernova.launcher.data.IconRenderer(context), resolved.accent
-            ) {},
-            com.supernova.launcher.ui.SearchMarks.MARK_DP
+            ) {}
         )
         return marks
     }
@@ -1150,7 +1123,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             imageTintList = android.content.res.ColorStateList.valueOf(SearchBarButtons.iconTint(resolved.text))
         }
         row.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
-        val text = TextView(context).apply {
+        val text = FadingTextView(context).apply {
             text = SEARCH_DEMO_QUERY
             setTextColor(resolved.text)
             maxLines = 1
@@ -1207,7 +1180,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             imageTintList = android.content.res.ColorStateList.valueOf(resolved.accent)
         }
         card.addView(avatar, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(10) })
-        val text = TextView(context).apply {
+        val text = FadingTextView(context).apply {
             text = context.getString(R.string.search_demo_contact)
             setTextColor(resolved.text)
             maxLines = 1
@@ -1257,7 +1230,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             imageTintList = android.content.res.ColorStateList.valueOf(resolved.text)
         }
         row.addView(icon, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) })
-        val text = com.supernova.launcher.ui.FadingTextView(context).apply {
+        val text = FadingTextView(context).apply {
             this.text = label
             setTextColor(resolved.text)
             maxLines = 1
@@ -1391,13 +1364,18 @@ class SettingsPreviewView @JvmOverloads constructor(
         val tabs = android.view.LayoutInflater.from(context)
             .inflate(R.layout.preview_drawer_tabs, this, false) as com.google.android.material.tabs.TabLayout
         styleTabs(tabs, prefs, resolved)
-        // All, Work and the group tabs, each with the group id it stands for.
+        // All, the group tabs and Work, in the drawer's order
+        // (DrawerTabSlot), each with the group id it stands for.
         val all = !prefs.drawerHideAllTab || groups.isEmpty()
         val glyph = com.supernova.launcher.ui.TabIcons
-        val entries = buildList {
-            if (all) add(Triple(null, context.getString(R.string.drawer_all)) { glyph.glyph(context, glyph.ALL) })
-            if (work) add(Triple(null, context.getString(R.string.drawer_work)) { glyph.glyph(context, glyph.WORK) })
-            groups.forEach { group -> add(Triple(group.id, group.name) { glyph.groupGlyph(context, group.name) }) }
+        val entries = DrawerTabSlot.order(all, groups, work, private = false).map { slot ->
+            when (slot) {
+                is DrawerTabSlot.Group ->
+                    Triple(slot.group.id, slot.group.name) { glyph.groupGlyph(context, slot.group.name) }
+                DrawerTabSlot.Work ->
+                    Triple(null, context.getString(R.string.drawer_work)) { glyph.glyph(context, glyph.WORK) }
+                else -> Triple(null, context.getString(R.string.drawer_all)) { glyph.glyph(context, glyph.ALL) }
+            }
         }
         val content = prefs.drawerTabContent
         entries.forEach { (_, label, icon) ->
@@ -1518,7 +1496,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             image,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         )
-        val text = com.supernova.launcher.ui.FadingTextView(context)
+        val text = FadingTextView(context)
         text.text = label
         text.maxLines = 1
         text.setPaddingRelative(dp(DRAWER_ROW_SIDE_DP), 0, 0, 0)
@@ -1578,7 +1556,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             image,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         )
-        val text = com.supernova.launcher.ui.FadingTextView(context)
+        val text = FadingTextView(context)
         text.text = label
         text.maxLines = labelLines
         text.gravity = Gravity.CENTER_HORIZONTAL
@@ -1766,15 +1744,9 @@ class SettingsPreviewView @JvmOverloads constructor(
         // every surface's icon size scales, and the top of the icon size bars.
         const val ICON_BASE_DP = 48
         const val MAX_ICON_SCALE = 2f
-        // A dock item's side padding (LauncherActivity.DOCK_ITEM_PADDING_H_DP).
-        const val DOCK_ITEM_PADDING_H_DP = 2
         // The apps the closed icon shows, which the window's automatic
         // column count is worked out for.
         const val FOLDER_SAMPLE_APPS = 9
-        // The window's padding, its name's padding and its shadow
-        // (popup_folder.xml).
-        const val FOLDER_CARD_PAD_DP = 12
-        const val FOLDER_TITLE_PAD_DP = 8
         const val FOLDER_ELEVATION_DP = 8
         // The real window's fallback radius.
         const val DEFAULT_FOLDER_RADIUS_DP = com.supernova.launcher.ui.FolderPopup.DEFAULT_WINDOW_RADIUS_DP.toFloat()
@@ -1806,8 +1778,6 @@ class SettingsPreviewView @JvmOverloads constructor(
         const val DOCK_SIDE_MARGIN_DP = 10
         const val DEFAULT_NAV_DP = 24
         // The folder window's app count (popup_folder.xml, FolderPopup).
-        const val FOLDER_COUNT_ALPHA = 0xB3
-        const val FOLDER_COUNT_PAD_DP = 4
         // Icons & labels: the icons beside the menu, and the menu's share
         // of the row.
         const val ICON_ROW_APPS = 3

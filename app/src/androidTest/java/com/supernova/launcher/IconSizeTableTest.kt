@@ -4,12 +4,14 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.supernova.launcher.data.ArtUse
 import com.supernova.launcher.data.IconPackDecoration
 import com.supernova.launcher.data.IconRenderer
 import com.supernova.launcher.data.IconShape
@@ -41,6 +43,55 @@ class IconSizeTableTest {
             // Twice the base size, so a pixel is half a percent.
             resolutionScale = 2f
         }
+
+    @Test
+    fun shapedDiscExtendsItsBackingWithoutZoomingTheLogo() {
+        val art = picture { paint ->
+            paint.color = DISC_COLOR
+            drawCircle(SIDE / 2f, SIDE / 2f, BIG_DISC / 2, paint)
+            paint.color = GLYPH_COLOR
+            drawCircle(SIDE / 2f, SIDE / 2f, SIDE / 4f, paint)
+        }
+        for (mode in listOf(ReshapeLegacy.ON, ReshapeLegacy.AUTO)) {
+            val renderer = renderer(reshape = mode)
+            val square = renderer.renderOwnIcon(art, IconShape.SQUARE, null, null) as BitmapDrawable
+            val circle = renderer.renderOwnIcon(art, IconShape.CIRCLE, null, null) as BitmapDrawable
+            val corner = renderer.iconSizePx / 10
+            // The average of antialiased edge pixels may differ by one channel level.
+            val backing = square.bitmap.getPixel(corner, corner)
+            assertEquals(255, Color.alpha(backing))
+            assertTrue(Color.red(backing) >= 254 && Color.green(backing) <= 1 && Color.blue(backing) <= 1)
+            assertEquals(Color.TRANSPARENT, circle.bitmap.getPixel(corner, corner))
+            assertEquals(width(circle, GLYPH_COLOR), width(square, GLYPH_COLOR))
+            assertTrue(width(square, GLYPH_COLOR) > 0)
+        }
+    }
+
+    @Test
+    fun largeFolderArtUsesItsOwnResolutionAndLeavesNormalIconsAlone() {
+        val catalog = com.supernova.launcher.data.AppCatalog(context)
+        catalog.applyLargeIconResolution(2f)
+        val normal = catalog.folderIconSize(false)
+        val picture = createBitmap(512, 512).apply { eraseColor(Color.RED) }
+        val large = checkNotNull(catalog.renderPickedPicture(picture, ArtUse.LARGE_FOLDER))
+        assertEquals(normal * 2, catalog.folderIconSize(true))
+        assertEquals(normal * 2, large.intrinsicWidth)
+        assertEquals(normal, checkNotNull(catalog.renderPickedPicture(picture, ArtUse.FOLDER)).intrinsicWidth)
+    }
+
+    @Test
+    fun fullyTransparentPictureStaysClearEvenWithLegacyPlates() {
+        val renderer = renderer(reshape = ReshapeLegacy.ON)
+        val picture = createBitmap(64, 64)
+        val icon = renderer.renderPicture(picture, IconShape.SYSTEM, null)
+            ?: renderer.render(picture.toDrawable(context.resources))
+        val output = createBitmap(64, 64)
+        icon.setBounds(0, 0, output.width, output.height)
+        icon.draw(Canvas(output))
+        val pixels = IntArray(output.width * output.height)
+        output.getPixels(pixels, 0, output.width, 0, 0, output.width, output.height)
+        assertTrue(pixels.all { Color.alpha(it) == 0 })
+    }
 
     private fun adaptiveWidth(renderer: IconRenderer, shape: IconShape = IconShape.SYSTEM): Int =
         width(renderer.render(AdaptiveIconDrawable(ColorDrawable(ADAPTIVE), null), null, shape), ADAPTIVE)

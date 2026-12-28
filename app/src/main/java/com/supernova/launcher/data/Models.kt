@@ -18,6 +18,7 @@ import com.supernova.launcher.ui.IndicatorStyle
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.PopupMenuStyle
+import com.supernova.launcher.ui.PopupShortcutMode
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.ui.NavBarButtons
 import com.supernova.launcher.ui.StatusBarIcons
@@ -270,15 +271,11 @@ data class LauncherPrefs(
     // 0 is off, the default. Only offered on a One UI model that blurs
     // behind views (SamsungBlur).
     val dockBgBlur: Int = 0,
-    // Dock background runs flush to the window's bottom edge (no side or
-    // bottom margins, square bottom corners), meeting the transparent nav
-    // bar the way a draw-behind-navigation option reads. The window
-    // itself is not edge-to-edge, so this is visual, not literal.
+    // A dock extending behind navigation follows the screen's bottom
+    // corners and keeps the chosen radius at the top.
     val dockBgBehindNav: Boolean = false,
-    // The dock background's "Padding": on, the background slab is inset from
-    // the screen edges; off, it spans the full width and sits flush on the
-    // navigation bar (square bottom corners), without reaching under it -
-    // that is what dockBgBehindNav adds on top. Off by default.
+    // Above navigation, the background can be inset or span the full
+    // width. Both use the chosen radius on all four corners.
     val dockBgPadding: Boolean = false,
     // Off by default: dock icons go unlabelled.
     val dockLabels: Boolean = false,
@@ -425,7 +422,7 @@ data class LauncherPrefs(
     // Synthesize a monochrome layer for apps that ship none (D8). On, so
     // Themed icons alone themes every app.
     val themedIconsAutogen: Boolean = true,
-    // Screen-lock mechanism: ACCESSIBILITY (default) or DEVICE_ADMIN.
+    // Screen-lock mechanism: ACCESSIBILITY (default), DEVICE_ADMIN or ROOT.
     val lockMethod: LockMethod = LockMethod.ACCESSIBILITY,
     val badgeColor: String = "",
     val badgePosition: BadgePosition = BadgePosition.TOP_RIGHT,
@@ -495,6 +492,8 @@ data class LauncherPrefs(
     val themeScheduleStart: Int = 1140,
     val themeScheduleEnd: Int = 420,
     val accentColor: AccentColor = AccentColor.BLUE,
+    // Remember the last custom RGB even while a preset is selected.
+    val customAccentColor: Int = android.graphics.Color.WHITE,
     // "" = follow the theme; else #AARRGGBB.
     val drawerBgColor: String = "",
     val folderBgColor: String = "",
@@ -582,8 +581,10 @@ data class LauncherPrefs(
     val searchBarWidgetId: Int = 0,
     val searchBarWidgetProvider: String = "",
     // Which alternate-target chips the results row offers, in order
-    // (SearchChip names); "" = the built-in four, "NONE" = no row.
+    // (SearchChip names); "" = the built-in four, "NONE" = no presets.
     val searchChips: String = "",
+    // User-defined targets, including unchecked ones, as a JSON list.
+    val customSearchChips: String = "",
     // Pressing home while already on the default page opens search. Kept for
     // compat: homeButtonAction supersedes it ("" derives from this flag).
     val homeSearch: Boolean = false,
@@ -600,6 +601,11 @@ data class LauncherPrefs(
     // Desktop/drawer search bar configuration as one JSON document (see
     // ui/SearchBarConfig); "" = defaults (no desktop bar, local drawer filter).
     val searchBarConfig: String = "",
+    // Old stores and backups only have the switch. Keep shortcuts hidden
+    // for anyone who switched them off before the three-way choice.
+    val popupShortcuts: Boolean = true,
+    val popupShortcutMode: PopupShortcutMode =
+        if (popupShortcuts) PopupShortcutMode.MINIMISED else PopupShortcutMode.HIDE,
     // Notification title/text lines at the top of the item popup menu.
     val popupNotifications: Boolean = true,
     // App-shortcut rows render inside a rounded inner card (C3). On by
@@ -630,10 +636,9 @@ data class LauncherPrefs(
     // App-launch transition style (ui/LaunchAnimation name). REVEAL is the
     // pre-phase-6 clip-reveal behavior; Adaptive icon is the default.
     val launchAnimation: LaunchAnimation = LaunchAnimation.ADAPTIVE_ICON,
-    // System chrome: status bar hidden on the launcher, forced icon tint
-    // (ui/StatusBarIcons name; AUTO follows the theme), nav bar transparency.
     val hideStatusBar: Boolean = false,
-    val darkStatusIcons: StatusBarIcons = StatusBarIcons.AUTO,
+    // The default is Automatic. The stored name AUTO means Follow theme.
+    val darkStatusIcons: StatusBarIcons = StatusBarIcons.WALLPAPER,
     val transparentNav: Boolean = true,
     // Nav bar button tint (ui/NavBarButtons); AUTO follows the theme.
     val navBarButtons: NavBarButtons = NavBarButtons.AUTO,
@@ -744,7 +749,9 @@ data class DrawerGroup(
     val id: String = name,
     // A folder's Hide label, as a placed folder has (LauncherItem.hideLabel).
     // Never set on a tab.
-    val hideLabel: Boolean = false
+    val hideLabel: Boolean = false,
+    // Keys in manual order after a drag. Unranked members follow in drawer order.
+    val memberOrder: List<String> = emptyList()
 ) {
     // As LauncherItem.shownLabel.
     val shownLabel: String get() = if (hideLabel) "" else name
@@ -775,7 +782,8 @@ data class DrawerGroup(
     // name, "raw" and photo after it; none of them can hold a "|". An id
     // other than the name comes next; an entry without one has its name as
     // its id, so groups stored before ids keep the identity tabs hold them by.
-    // "hide" comes last for a folder whose label is hidden, always after an id.
+    // "hide" follows the id. An optional manual order uses the same keys
+    // as membership, dropping removed members on any group edit.
     fun encode(): String {
         val safeName = encodeField(name)
         val safeId = encodeField(id)
@@ -787,7 +795,9 @@ data class DrawerGroup(
         }
         val raw = if (iconRaw) RAW_MARKER else ""
         val icon = "${iconPack.orEmpty()}|${iconName.orEmpty()}|$raw|${iconBase64.orEmpty()}"
+        val manual = memberOrder.filter { it in members }.joinToString(",")
         return when {
+            manual.isNotEmpty() -> "$base|$keep|$icon|$safeId|${if (hideLabel) HIDE_MARKER else ""}|$manual"
             hideLabel -> "$base|$keep|$icon|$safeId|$HIDE_MARKER"
             // An id other than the name follows the segments before it.
             id != name -> "$base|$keep|$icon|$safeId"
@@ -808,6 +818,7 @@ data class DrawerGroup(
         private const val ICON_PHOTO_FIELD = 9
         private const val ID_FIELD = 10
         private const val HIDE_LABEL_FIELD = 11
+        private const val MEMBER_ORDER_FIELD = 12
         private const val RAW_MARKER = "raw"
         private const val HIDE_MARKER = "hide"
         private const val ID_PREFIX = "#"
@@ -855,7 +866,9 @@ data class DrawerGroup(
                 iconBase64 = parts.getOrNull(ICON_PHOTO_FIELD)?.ifEmpty { null },
                 iconRaw = parts.getOrNull(ICON_RAW_FIELD) == RAW_MARKER,
                 id = parts.getOrNull(ID_FIELD)?.let(::decodeField)?.takeIf { it.isNotBlank() } ?: name,
-                hideLabel = parts.getOrNull(HIDE_LABEL_FIELD) == HIDE_MARKER
+                hideLabel = parts.getOrNull(HIDE_LABEL_FIELD) == HIDE_MARKER,
+                memberOrder = parts.getOrNull(MEMBER_ORDER_FIELD)?.split(',')
+                    ?.filter { it in members }?.distinct().orEmpty()
             )
         }
     }
@@ -877,6 +890,9 @@ data class LaunchableApp(
     val label: String,
     val userSerial: Long = 0L,
     val installTime: Long = 0L,
+    // When the package was last installed or updated (equal to installTime
+    // for one never updated): search's New/Updated tab.
+    val updateTime: Long = 0L,
     // Resolved from the app's override so list surfaces can honor it.
     val hideLabel: Boolean = false,
     // In the private space: drawer and search only, never the home screen.

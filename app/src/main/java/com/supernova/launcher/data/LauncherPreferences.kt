@@ -46,6 +46,18 @@ class LauncherPreferences(private val context: Context) {
         // device-local state, not settings, and stay out of both.
         fun writeAll(target: MutablePreferences, prefs: LauncherPrefs) = PrefStoreFormat.write(target, prefs)
 
+        // A confirmed restore completes setup even when the restored layout is empty.
+        internal fun writeRestored(target: MutablePreferences, prefs: LauncherPrefs) {
+            writeAll(target, prefs)
+            target.remove(StoreKeys.retiredFolderSortAz)
+            writeOnboardingComplete(target)
+        }
+
+        private fun writeOnboardingComplete(target: MutablePreferences) {
+            target[StoreKeys.onboardingDone] = true
+            target[StoreKeys.homePromptShown] = true
+        }
+
         // updateDrawerGroups inside an edit that writes more than the groups.
         internal fun editDrawerGroups(
             prefs: MutablePreferences,
@@ -116,7 +128,11 @@ class LauncherPreferences(private val context: Context) {
     // Decoded off the main thread: every store write (a layout edit too)
     // re-reads the whole store, and the collectors are on the main thread.
     val flow: Flow<LauncherPrefs> = context.supernovaStore.data.map(::decode).distinctUntilChanged()
-        .onEach { latest = it }
+        .onEach {
+            // Pin requests can place items before the launcher view model exists.
+            WorkspaceGeometry.allowSubgrid = it.subgrid
+            latest = it
+        }
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
 
     // The settings as last read, for whoever can't wait for the flow: a
@@ -271,6 +287,12 @@ class LauncherPreferences(private val context: Context) {
         raw.orEmpty().split('\n').filter { it.isNotBlank() }
 
     // Device-local dock page state for dockRememberPosition.
+    suspend fun searchAppTab(): String? = context.supernovaUsageStore.data.first()[UsageKeys.searchAppTab]
+
+    suspend fun setSearchAppTab(name: String) {
+        context.supernovaUsageStore.edit { it[UsageKeys.searchAppTab] = name }
+    }
+
     suspend fun setDockPageState(value: Int) {
         context.supernovaUsageStore.edit { it[UsageKeys.dockPageState] = value.coerceAtLeast(0) }
     }
@@ -390,9 +412,6 @@ class LauncherPreferences(private val context: Context) {
     // marked) if the scope is cancelled between them - observed in the wild
     // from an interrupted first run.
     suspend fun markOnboardingComplete() {
-        context.supernovaStore.edit {
-            it[StoreKeys.onboardingDone] = true
-            it[StoreKeys.homePromptShown] = true
-        }
+        context.supernovaStore.edit { writeOnboardingComplete(it) }
     }
 }

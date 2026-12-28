@@ -1,5 +1,6 @@
 package com.supernova.launcher.data.imports
 
+import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LauncherItem
@@ -9,13 +10,14 @@ import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefSpec
 import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.gesture.GestureAction
+import com.supernova.launcher.ui.SearchBarConfig
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-// Another launcher's home screen as Supernova items and settings: every icon,
+// Another launcher's home screen as Super Launcher items and settings: every icon,
 // folder and widget on the page and cells it had, the dock in its slots, and
 // the grids sized to hold them. Settings the backup says nothing about stay
 // as they are.
@@ -26,22 +28,29 @@ internal object LayoutConverter {
         val pageCount: Int,
         val defaultPage: Int,
         val prefs: LauncherPrefs,
-        // Things Supernova has no place for: a widget in the dock, a folder
+        // Things Super Launcher has no place for: a folder
         // in a folder, an action it doesn't have.
         val skipped: Int,
         // Widgets whose app is not on this phone.
         val missing: Int
     )
 
-    // What the conversion has to ask the phone.
+    // What the conversion has to ask the phone: one question each, every
+    // one with an answer for tests.
+    @Suppress("LongParameterList")
     class Phone(
         // The activity to launch for an app whose own is gone or unnamed.
         val activityFor: (packageName: String, className: String?, userSerial: Long) -> String? =
             { _, className, _ -> className },
+        // An installed app's own name, null where it isn't known.
+        val appName: (packageName: String, className: String, userSerial: Long) -> String? = { _, _, _ -> null },
         // A kept icon as the text LauncherItem.iconBase64 holds.
         val encodeIcon: (ByteArray) -> String? = { null },
         // The widget's name, null where its app is not installed.
         val widgetName: (provider: String, userSerial: Long) -> String? = { provider, _ -> provider },
+        // The default inset in dp for a widget with padding enabled.
+        val widgetPadding: (provider: String) -> Int? = { null },
+        val actionLabel: (GestureAction) -> String = { it.name },
         // Whether the app is on this phone, for the drawer's tabs and folders.
         val installed: (packageName: String, userSerial: Long) -> Boolean = { _, _ -> true },
         val groupNames: GroupNames = GroupNames(),
@@ -50,6 +59,9 @@ internal object LayoutConverter {
 
     fun convert(layout: ForeignLayout, base: LauncherPrefs, phone: Phone = Phone()): Result =
         Placement(DrawerFolderItems.expanded(layout), base, ItemMaker(phone)).result()
+
+    private fun dockWidth(item: ForeignItem): Int =
+        if (item.kind == ForeignKind.WIDGET) ceil(item.spanX).toInt().coerceAtLeast(1) else 1
 
     // Where everything goes.
     private class Placement(val layout: ForeignLayout, val base: LauncherPrefs, val maker: ItemMaker) {
@@ -63,7 +75,7 @@ internal object LayoutConverter {
         val cols = gridSize(layout.grid.cols ?: base.gridCols, desktop.maxOfOrNull { it.x + it.spanX })
         val rows = gridSize(layout.grid.rows ?: base.gridRows, desktop.maxOfOrNull { it.y + it.spanY })
         val dockCount = Pref.dockCount.clamped(
-            max(layout.grid.dockSlots ?: base.dockCount, (dock.maxOfOrNull { slot(it) } ?: 0) + 1)
+            max(layout.grid.dockSlots ?: base.dockCount, dock.maxOfOrNull { slot(it) + dockWidth(it) } ?: 1)
         )
 
         fun result(): Result {
@@ -104,7 +116,14 @@ internal object LayoutConverter {
             val grid = layout.grid
             val groups = layout.groups
             val looked = layout.folderLook?.appliedTo(base) ?: base
-            return looked.copy(
+            val windowed = layout.folderWindow?.appliedTo(looked) ?: looked
+            val iconed = layout.iconLook?.appliedTo(windowed) ?: windowed
+            val search = layout.searchPlacement?.let { placement ->
+                val bars = SearchBarConfig.decode(base.searchBarConfig)
+                bars.copy(desktop = bars.desktop.copy(placement = placement.name)).encode()
+            }
+            return iconed.copy(
+                searchBarConfig = search ?: base.searchBarConfig,
                 gridCols = cols,
                 gridRows = rows,
                 dockCount = dockCount,
@@ -122,9 +141,9 @@ internal object LayoutConverter {
             )
         }
 
-        // Page numbers as Supernova counts them. Ids that only order the
+        // Page numbers as Super Launcher counts them. Ids that only order the
         // pages close up; real page numbers keep their gaps, past the last
-        // page Supernova can have they are left out.
+        // page Super Launcher can have they are left out.
         private fun pageNumbers(): Map<Int, Int> {
             val used = desktop.map { it.page }.distinct().sorted()
             val numbered = if (layout.literalPages) {
@@ -195,40 +214,108 @@ internal object LayoutConverter {
             )
         }
 
-        // Each dock item in its slot, the first to claim one keeping it and
-        // the next taking the nearest free slot on the page; returns the
-        // number of dock pages used.
+        // Keep each item in its slots or use the closest free run on its page.
         private fun placeDock(): Int {
             val taken = HashSet<Int>()
             var lastPage = 0
             dock.sortedWith(compareBy({ it.page }, { slot(it) })).forEach { item ->
                 val page = item.page.coerceAtLeast(0)
-                val free = (0 until dockCount)
-                    .filter { page * dockCount + it !in taken }
+                val width = dockWidth(item)
+                val free = (0..dockCount - width)
+                    .filter { start -> (start until start + width).none { page * dockCount + it in taken } }
                     .minByOrNull { abs(it - slot(item)) }
-                val docks = item.kind != ForeignKind.WIDGET && page < Pref.dockPages.clamped(page + 1)
+                val fits = item.kind != ForeignKind.WIDGET || item.spanY <= 1f
+                val docks = fits && page < Pref.dockPages.clamped(page + 1)
                 val made = item.takeIf { docks && free != null }?.let(maker::make)
                 if (made != null && free != null) {
-                    taken += page * dockCount + free
+                    val rank = page * dockCount + free
+                    taken.addAll(rank until rank + width)
                     lastPage = max(lastPage, page)
                 }
-                place(item, made?.copy(container = ContainerType.DOCK, rank = page * dockCount + (free ?: 0)))
+                val rank = page * dockCount + (free ?: 0)
+                place(item, made?.copy(container = ContainerType.DOCK, rank = rank, spanX = width))
             }
             return lastPage + 1
         }
     }
 
-    // One of the other launcher's items as Supernova's own, not yet anywhere.
+    // One of the other launcher's items as Super Launcher's own, not yet anywhere.
     private class ItemMaker(val phone: Phone) {
         var missing = 0
             private set
 
-        // Null for what Supernova can't hold.
+        // Null for what Super Launcher can't hold.
         fun make(item: ForeignItem): LauncherItem? {
             val start = LauncherItem(
                 id = phone.newId(), itemType = ItemType.APP, label = item.title, userSerial = item.userSerial
             )
-            val made = when (item.kind) {
+            return made(item, start)?.let { made ->
+                // A shortcut the user gave a blank name showed no label.
+                val hidden = made.itemType == ItemType.SHORTCUT && item.ownTitle == true && item.title.isBlank()
+                val titled = if (hidden) made.copy(shortcutEdit = AppOverride(hideLabel = true)) else made
+                withSwipes(titled, item)
+            }
+        }
+
+        private fun withSwipes(made: LauncherItem, item: ForeignItem): LauncherItem {
+            val opens = made.itemType == ItemType.FOLDER && item.swipeToOpen
+            val hasSwipe = opens || item.swipeUp != null || item.swipeDown != null
+            if (!hasSwipe || made.itemType == ItemType.WIDGET) return made
+            val up = item.swipeUp?.let(::swipe)
+            val down = item.swipeDown?.let(::swipe)
+            return made.copy(
+                swipeToOpen = opens,
+                swipeAction = up?.target, swipeLabel = up?.label,
+                swipeActionDown = down?.target, swipeLabelDown = down?.label
+            )
+        }
+
+        private class Swipe(val target: String, val label: String)
+
+        // As the swipe picker stores them: a launcher action, an app or
+        // shortcut with its profile, or an intent made by another app.
+        private fun swipe(source: ForeignSwipe): Swipe? {
+            val intent = source.intent
+            val name = intent.extras[OWN_ACTION]
+            return if (name != null) {
+                ownAction(name, intent.extras[PAGE_NUMBER])?.let { target ->
+                    val action = ActionShortcut.decode(target) ?: return null
+                    Swipe(target, source.label ?: phone.actionLabel(action.action))
+                }
+            } else {
+                when (val pkg = intent.targetPackage) {
+                    null -> openSwipe(source)
+                    // The other launcher's own screens, which it alone opens.
+                    in OTHER_LAUNCHERS -> null
+                    else -> pkg.takeIf { phone.installed(it, source.userSerial) }?.let { appSwipe(source, it) }
+                }
+            }
+        }
+
+        // An intent any app may answer (dial a number, open a link). It can't
+        // name a profile, so only the owner's is kept.
+        private fun openSwipe(source: ForeignSwipe): Swipe? {
+            val label = source.label ?: source.intent.action?.substringAfterLast('.')
+            return label?.takeIf { source.userSerial == 0L }?.let { Swipe(source.intent.uri, it) }
+        }
+
+        private fun appSwipe(source: ForeignSwipe, pkg: String): Swipe? {
+            val intent = source.intent
+            val serial = source.userSerial
+            val shortcut = intent.extras["shortcut_id"]?.takeIf { it.isNotBlank() }
+            val cls = phone.activityFor(pkg, intent.component?.second, serial)
+            val label = source.label ?: cls?.let { phone.appName(pkg, it, serial) } ?: pkg
+            val target = when {
+                shortcut != null -> "$pkg|$shortcut@$serial"
+                intent.action == ACTION_MAIN || intent.action == null -> cls?.let { "$pkg/$it@$serial" }
+                serial == 0L -> intent.uri
+                else -> null
+            }
+            return target?.let { Swipe(it, label) }
+        }
+
+        private fun made(item: ForeignItem, start: LauncherItem): LauncherItem? =
+            when (item.kind) {
                 // A folder keeps an icon only where it was given one.
                 ForeignKind.FOLDER ->
                     start.copy(itemType = ItemType.FOLDER, iconBase64 = item.icon?.let(phone.encodeIcon))
@@ -237,29 +324,39 @@ internal object LayoutConverter {
                 ForeignKind.APP_SHORTCUT -> appShortcut(item, start)
                 ForeignKind.INTENT -> intent(item, start)
             }
-            // A widget takes no swipe here.
-            val (up, down) = item.swipes?.takeIf { item.kind != ForeignKind.WIDGET } ?: return made
-            val swipeUp = ForeignSwipes.target(up, item.userSerial, phone.activityFor)
-            val swipeDown = ForeignSwipes.target(down, item.userSerial, phone.activityFor)
-            return made?.copy(
-                swipeAction = swipeUp?.action, swipeLabel = swipeUp?.label,
-                swipeActionDown = swipeDown?.action, swipeLabelDown = swipeDown?.label
-            )
-        }
 
         private fun widget(item: ForeignItem, start: LauncherItem): LauncherItem? {
             val provider = item.widgetProvider?.takeIf { IntentText.component(it) != null }
             val name = provider?.let { phone.widgetName(it, item.userSerial) }
             if (provider != null && name == null) missing++
             return name?.let {
-                start.copy(itemType = ItemType.WIDGET, widgetProvider = provider, label = item.title.ifEmpty { it })
+                val padding = when (item.widgetPadded) {
+                    true -> phone.widgetPadding(provider)?.let(Pref.widgetPadding::clamped)
+                    false -> 0
+                    null -> null
+                }
+                start.copy(
+                    itemType = ItemType.WIDGET, widgetProvider = provider, widgetPadding = padding,
+                    label = item.title.ifEmpty { it }
+                )
             }
         }
 
+        // A blank title is its app's name (#610), unless it is a name the
+        // user gave it: a blank one of those hid the label, which here is the
+        // copy's Hide label.
         private fun app(item: ForeignItem, start: LauncherItem): LauncherItem? {
             val pkg = item.intent?.targetPackage
-            val cls = pkg?.let { phone.activityFor(it, item.intent?.component?.second, item.userSerial) }
-            return cls?.let { start.copy(packageName = pkg, className = it) }
+            val cls = pkg?.let { phone.activityFor(it, item.intent.component?.second, item.userSerial) }
+            return cls?.let {
+                val blank = item.title.isBlank()
+                start.copy(
+                    packageName = pkg,
+                    className = it,
+                    label = if (blank) phone.appName(pkg, it, item.userSerial).orEmpty() else item.title,
+                    appEdit = AppOverride(hideLabel = true).takeIf { blank && item.ownTitle == true }
+                )
+            }
         }
 
         private fun appShortcut(item: ForeignItem, start: LauncherItem): LauncherItem? {
@@ -271,7 +368,7 @@ internal object LayoutConverter {
                 start.copy(
                     itemType = ItemType.SHORTCUT,
                     packageName = pkg,
-                    className = phone.activityFor(pkg, item.intent?.component?.second, item.userSerial),
+                    className = phone.activityFor(pkg, item.intent.component?.second, item.userSerial),
                     shortcutId = id,
                     iconBase64 = item.icon?.let(phone.encodeIcon)
                 )
@@ -283,7 +380,7 @@ internal object LayoutConverter {
             val ownAction = intent?.extras?.get(OWN_ACTION)
             return when {
                 intent == null -> null
-                // One of the other launcher's own actions: Supernova's twin
+                // One of the other launcher's own actions: Super Launcher's twin
                 // of it, or nothing.
                 ownAction != null -> ownAction(ownAction, intent.extras[PAGE_NUMBER])?.let {
                     start.copy(itemType = ItemType.SHORTCUT, intentUri = it)
@@ -333,6 +430,7 @@ internal object LayoutConverter {
     private val NOT_IN_FOLDERS = setOf(ForeignKind.FOLDER, ForeignKind.WIDGET)
     private const val EDGE = 0.05f
     private const val HALF = 0.5f
+    private val OTHER_LAUNCHERS = setOf("com.teslacoilsw.launcher", "com.teslacoilsw.launcher.prime")
     private const val OWN_ACTION = "LAUNCHER_ACTION"
     private const val GOTO_SCREEN = "GOTO_SCREEN"
     private const val PAGE_NUMBER = "PAGE_NUMBER"

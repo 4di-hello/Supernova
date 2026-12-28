@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.supernova.launcher.ui.DrawerSort
+import com.supernova.launcher.ui.PopupShortcutMode
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.ui.theme.ThemeMode
 import kotlinx.serialization.json.Json
@@ -35,6 +36,22 @@ class PrefRegistryTest {
     @Test
     fun `an empty store reads as the defaults`() {
         assertEquals(LauncherPrefs(), LauncherPreferences.decode(emptyPreferences()))
+    }
+
+    @Test
+    fun `shortcuts default to minimised unless previously hidden`() {
+        assertEquals(PopupShortcutMode.MINIMISED, LauncherPreferences.decode(emptyPreferences()).popupShortcutMode)
+        val stored = mutablePreferencesOf(Pref.popupShortcuts.key to false)
+        assertEquals(PopupShortcutMode.HIDE, LauncherPreferences.decode(stored).popupShortcutMode)
+        val old = Json.decodeFromString(LauncherPrefs.serializer(), """{"popupShortcuts":false}""")
+        assertEquals(PopupShortcutMode.HIDE, old.popupShortcutMode)
+        for (mode in PopupShortcutMode.entries) {
+            Pref.popupShortcutMode.write(stored, mode)
+            val prefs = LauncherPreferences.decode(stored)
+            assertEquals(mode, prefs.popupShortcutMode)
+            val backup = Json.encodeToString(LauncherPrefs.serializer(), prefs)
+            assertEquals(mode, Json.decodeFromString(LauncherPrefs.serializer(), backup).popupShortcutMode)
+        }
     }
 
     // Each key holding something other than its default, the same store has
@@ -143,7 +160,7 @@ class PrefRegistryTest {
 
     @Test
     fun `an icon can be made as small as the slider allows and no smaller`() {
-        val floor = Pref.ICON_SCALE_MIN_PERCENT / 100f
+        val floor = Pref.ICON_PERCENT_MIN / 100f
         assertEquals(0.5f, floor)
         listOf(
             Pref.iconScale.key, Pref.dockIconScale.key, Pref.drawerIconScale.key, Pref.folderIconScale.key
@@ -221,7 +238,7 @@ class PrefRegistryTest {
         drawer_tab_style:CLASSIC,BUBBLE
         drawer_sort:ALPHA,ALPHA_REVERSE,INSTALL_DATE,MOST_USED
         icon_glass:OFF,FROSTED,CLEAR,SMOKED
-        lock_method:ACCESSIBILITY,DEVICE_ADMIN
+        lock_method:ACCESSIBILITY,DEVICE_ADMIN,ROOT
         badge_position:TOP_RIGHT,TOP_LEFT,BOTTOM_RIGHT,BOTTOM_LEFT
         folder_preview_style:GRID,STACK,FAN,LINE,RADIAL,RADIAL_DENSE,GRID_3X3
         folder_mode:WINDOW,IMMERSIVE

@@ -135,13 +135,21 @@ sealed class SettingItem {
         val titleText: CharSequence? = null,
         val look: RowLook = RowLook()
     ) : SettingItem() {
+        override var searchTitles: List<Int> = emptyList()
+            private set
+
+        fun withSearchTitles(@StringRes vararg titles: Int): Row = apply { searchTitles = titles.toList() }
+
         // A long press, for a row that also offers it (About's version
         // copies the device details, #279); null for none.
         var onLongClick: (() -> Unit)? = null
             private set
 
         fun withLook(look: RowLook): Row =
-            Row(title, subtitle, onClick, visibleIf, titleText, look).also { it.onLongClick = onLongClick }
+            Row(title, subtitle, onClick, visibleIf, titleText, look).also {
+                it.searchTitles = searchTitles
+                it.onLongClick = onLongClick
+            }
 
         fun onLongPress(action: () -> Unit): Row = apply { onLongClick = action }
     }
@@ -220,6 +228,7 @@ sealed class SettingItem {
         @StringRes override val title: Int,
         val surface: com.supernova.launcher.ui.theme.SurfaceId,
         val onClick: () -> Unit,
+        override val searchTitles: List<Int> = emptyList(),
         override val visibleIf: (LauncherPrefs) -> Boolean = { true }
     ) : SettingItem()
 

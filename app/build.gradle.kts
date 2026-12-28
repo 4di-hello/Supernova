@@ -12,8 +12,8 @@ plugins {
 
 // Release signing: keystore.properties in local/ (the gitignored folder for
 // everything kept out of the repo; the project root also works) with
-// storeFile, storePassword, keyAlias and keyPassword. Every tester APK, GitHub
-// release and Play upload must carry this one key, or installs can't update.
+// storeFile, storePassword, keyAlias and keyPassword. This key signs local
+// release APKs and Play uploads. Play signs the APKs it distributes.
 // Without the file, release builds come out unsigned.
 val keystoreProperties = Properties().apply {
     listOf("local/keystore.properties", "keystore.properties")
@@ -30,11 +30,17 @@ android {
         applicationId = "com.supernova.launcher"
         minSdk = 28
         targetSdk = 36
-        versionCode = 35
-        versionName = "v0.3.5"
+        versionCode = 38
+        versionName = "v0.4.0"
         // For app/src/androidTest (SmokeTest): read its warning before
         // running it on a phone in use.
         testInstrumentationRunner = "com.supernova.launcher.LauncherTestRunner"
+    }
+
+    flavorDimensions += "connectivity"
+    productFlavors {
+        create("offline") { dimension = "connectivity" }
+        create("online") { dimension = "connectivity" }
     }
 
     signingConfigs {
@@ -108,7 +114,7 @@ android {
 
     lint {
         // Everything lint found on 2026-09-24 is parked in the baseline; anything
-        // new fails the build. Regenerate by deleting the file and running lintDebug.
+        // new fails the build. Regenerate by deleting the file and running lintOfflineDebug.
         baseline = file("lint-baseline.xml")
         warningsAsErrors = true
         abortOnError = true
@@ -136,8 +142,8 @@ android {
 
 }
 
-// Supernova holds no network permission (PRIVACY.md), and no dependency may
-// bring one in through the manifest merge either: each variant's merged
+// The offline edition holds no network permission (PRIVACY.md), and no dependency
+// may bring one in through the manifest merge either: each offline variant's merged
 // manifest is checked, and its build stops on one.
 abstract class NoNetworkCheck : DefaultTask() {
     @get:InputFile
@@ -158,7 +164,7 @@ abstract class NoNetworkCheck : DefaultTask() {
         }
         val network = asked.filter { it in NETWORK_PERMISSIONS }
         if (network.isNotEmpty()) {
-            throw GradleException("The merged manifest asks for $network: Supernova works offline (PRIVACY.md)")
+            throw GradleException("The merged manifest asks for $network: Super Launcher works offline (PRIVACY.md)")
         }
         report.get().asFile.writeText("No network permission in ${manifest.get().asFile.name}\n")
     }
@@ -168,6 +174,11 @@ abstract class NoNetworkCheck : DefaultTask() {
     }
 }
 
+// Keep one generated startup and baseline profile for both flavors.
+baselineProfile {
+    mergeIntoMain = true
+}
+
 androidComponents {
     onVariants { variant ->
         // Settings > About > What's new shows the release notes the store
@@ -175,6 +186,8 @@ androidComponents {
         variant.sources.assets?.addStaticSourceDirectory(
             rootProject.file("fastlane/metadata/android/en-US/changelogs").path
         )
+        // The online edition declares INTERNET itself (src/online).
+        if (variant.flavorName != "offline") return@onVariants
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val check = tasks.register<NoNetworkCheck>("check${name}NoNetwork") {
             manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
@@ -207,12 +220,15 @@ tasks.matching { it.name.startsWith("connected") && it.name.endsWith("AndroidTes
 
 // Unit tests bring detekt along, so a change that passes its tests can't
 // skip the static checks CI runs.
-tasks.matching { it.name == "testDebugUnitTest" }.configureEach { finalizedBy("detekt") }
+tasks.matching { it.name.startsWith("test") && it.name.endsWith("DebugUnitTest") }
+    .configureEach { finalizedBy("detekt") }
 
 // Release APKs carry the git revision, which AGP can't read in a git worktree
 // (.git is a file there): the APK then differs from F-Droid's build of the tag.
 val inGitWorktree = rootProject.file(".git").isFile
-tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
+tasks.matching {
+    it.name.startsWith("package") && (it.name.endsWith("Release") || it.name.endsWith("ReleaseBundle"))
+}.configureEach {
     doFirst {
         if (inGitWorktree) throw GradleException("Build release APKs from a normal clone, not a git worktree")
     }

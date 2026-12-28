@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -14,10 +15,12 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
+import com.supernova.launcher.R
 import com.supernova.launcher.data.CustomShapeSpec
 import com.supernova.launcher.data.GlassPainter
 import com.supernova.launcher.data.GlassPrefs
@@ -25,6 +28,8 @@ import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.PaneGlass
 import com.supernova.launcher.data.SettingEnumSerializer
+import com.supernova.launcher.ui.theme.Contrast
+import com.supernova.launcher.ui.theme.PaletteFactory
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
@@ -51,8 +56,8 @@ enum class FolderPreviewStyle {
 // tiled grids, offset stack, rotated fan, a single row, or icon rings. The
 // plate clips to `shape` when one is set (plateShape: the folder's own pick,
 // else the icons'), and can carry an accent outline; member icons are kept
-// inside the plate. It is dressed as the icons are: a glass pane for
-// iconGlass, the icons' drop shadow for iconShadow.
+// inside the plate. The default plate follows iconGlass, and every plate
+// follows iconShadow.
 class FolderIconDrawable(
     private val members: List<Drawable>,
     private val sizePx: Int,
@@ -147,8 +152,8 @@ class FolderIconDrawable(
             FolderPreviewStyle.STACK -> drawStack(canvas)
             FolderPreviewStyle.FAN -> drawFan(canvas)
             FolderPreviewStyle.LINE -> drawLine(canvas)
-            FolderPreviewStyle.RADIAL -> drawRadial(canvas, shownSeven, ringScale = 0.26f, centerScale = 0.34f)
-            FolderPreviewStyle.RADIAL_DENSE -> drawRadial(canvas, shownNine, ringScale = 0.22f, centerScale = 0.30f)
+            FolderPreviewStyle.RADIAL -> drawRadial(canvas, shownSeven, ringScale = 0.28f, centerScale = 0.36f)
+            FolderPreviewStyle.RADIAL_DENSE -> drawRadial(canvas, shownNine, ringScale = 0.235f, centerScale = 0.32f)
             FolderPreviewStyle.GRID_3X3 -> drawGrid3x3(canvas)
         }
     }
@@ -173,7 +178,7 @@ class FolderIconDrawable(
                     maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
                 }
                 withTranslation(0f, drop) { drawPath(local, shadowPaint) }
-                drawPath(local, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = CLEAR })
+                drawPath(local, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = clearMode })
             }
             if (glass == null) {
                 drawPath(local, platePaint)
@@ -218,8 +223,8 @@ class FolderIconDrawable(
     }
 
     private fun drawGrid(canvas: Canvas) {
-        val padding = bounds.width() * 0.12f
-        val gap = bounds.width() * 0.04f
+        val padding = bounds.width() * GRID_PADDING_RATIO
+        val gap = bounds.width() * GRID_GAP_RATIO
         val cell = ((bounds.width() - (padding * 2) - gap) / 2f).toInt()
         shownFour.forEachIndexed { index, drawable ->
             val col = index % 2
@@ -233,7 +238,7 @@ class FolderIconDrawable(
 
     // Up to three icons overlapping toward the bottom-right, first on top.
     private fun drawStack(canvas: Canvas) {
-        val iconSize = (bounds.width() * 0.52f).toInt()
+        val iconSize = (bounds.width() * STACK_ICON_RATIO).toInt()
         val step = (bounds.width() * 0.12f).toInt()
         val shown = shownThree
         val start = (bounds.width() - iconSize - step * (shown.size - 1)) / 2
@@ -248,7 +253,7 @@ class FolderIconDrawable(
 
     // Up to three icons splayed like held cards.
     private fun drawFan(canvas: Canvas) {
-        val iconSize = (bounds.width() * 0.5f).toInt()
+        val iconSize = (bounds.width() * FAN_ICON_RATIO).toInt()
         val cx = bounds.exactCenterX()
         val cy = bounds.exactCenterY()
         val shown = shownThree
@@ -272,7 +277,7 @@ class FolderIconDrawable(
     private fun drawLine(canvas: Canvas) {
         val shown = shownThree
         val gap = bounds.width() * 0.06f
-        val iconSize = ((bounds.width() * 0.8f - gap * (shown.size - 1)) / shown.size).toInt()
+        val iconSize = ((bounds.width() * LINE_WIDTH_RATIO - gap * (shown.size - 1)) / shown.size).toInt()
         val totalWidth = iconSize * shown.size + gap * (shown.size - 1)
         var left = bounds.left + ((bounds.width() - totalWidth) / 2f)
         val top = (bounds.exactCenterY() - iconSize / 2f).toInt()
@@ -316,14 +321,14 @@ class FolderIconDrawable(
 
     // Nine mini icons tiled 3 x 3.
     private fun drawGrid3x3(canvas: Canvas) {
-        val padding = bounds.width() * 0.10f
-        val gap = bounds.width() * 0.03f
-        val cell = ((bounds.width() - (padding * 2) - gap * 2) / 3f).toInt()
+        val cell = (bounds.width() * GRID_3X3_CELL_RATIO).toInt()
+        val gap = (bounds.width() * GRID_3X3_GAP_RATIO).toInt().coerceAtLeast(1)
+        val padding = (bounds.width() - 3 * cell - 2 * gap) / 2
         shownNine.forEachIndexed { index, drawable ->
             val col = index % 3
             val row = index / 3
-            val left = (bounds.left + padding + col * (cell + gap)).toInt()
-            val top = (bounds.top + padding + row * (cell + gap)).toInt()
+            val left = bounds.left + padding + col * (cell + gap)
+            val top = bounds.top + padding + row * (cell + gap)
             drawable.setBounds(left, top, left + cell, top + cell)
             drawable.draw(canvas)
         }
@@ -343,10 +348,30 @@ class FolderIconDrawable(
     companion object {
         const val DEFAULT_PLATE_COLOR = 0x59FFFFFF
 
-        // The plate: the folder window's colour when matched, else the
-        // picked one (Default = see-through white).
-        fun plateColor(match: Boolean, picked: String, windowSurface: Int): Int =
-            if (match) windowSurface else LabelStyler.parseColor(picked, DEFAULT_PLATE_COLOR)
+        private const val DARK_PLATE_COLOR = 0x21FFFFFF
+        private const val MID_TONE = 50.0
+        private const val ALPHA_SHIFT = 24
+        private const val OPAQUE_ALPHA = 255
+
+        // Use the visible background, including wallpaper behind a translucent drawer or dock.
+        internal fun defaultPlate(surface: Int, wallpaper: () -> Int): Int {
+            val background = when (surface ushr ALPHA_SHIFT) {
+                0 -> wallpaper()
+                OPAQUE_ALPHA -> surface
+                else -> ColorUtils.compositeColors(surface, wallpaper())
+            }
+            return if (Contrast.tone(background) < MID_TONE) DARK_PLATE_COLOR else DEFAULT_PLATE_COLOR
+        }
+
+        internal fun wallpaperColor(context: Context): Int =
+            PaletteFactory.wallpaperSeed(context) ?: WallpaperStatusIcons.announced?.primaryColor?.toArgb()
+                ?: context.getColor(R.color.background)
+
+        internal fun settingsPlate(context: Context): Int =
+            defaultPlate(context.getColor(R.color.settingsPillBg)) { context.getColor(R.color.surface) }
+
+        fun plateColor(match: Boolean, picked: String, windowSurface: Int, default: Int): Int =
+            if (match) windowSurface else LabelStyler.parseColor(picked, default)
 
         // What a folder's own icon is drawn from, for the page and dock
         // signatures: a custom icon, or Reshape turned off for one, changes
@@ -362,13 +387,26 @@ class FolderIconDrawable(
         fun plateShape(folderIconShape: String, prefs: LauncherPrefs): IconShape =
             if (folderIconShape.isEmpty()) prefs.iconShape else IconShape.fromName(folderIconShape)
 
-        fun glassFor(prefs: LauncherPrefs): PaneGlass? = GlassPrefs.icons(prefs)
+        // Only Default inherits icon glass. A fully transparent pick still
+        // counts as a colour, and the editor can preview it before saving.
+        fun glassFor(
+            prefs: LauncherPrefs,
+            match: Boolean = prefs.folderMatchWindowColor,
+            picked: String = prefs.folderPlateColor
+        ): PaneGlass? = if (match || picked.isNotEmpty()) null else GlassPrefs.icons(prefs)
 
+        private const val GRID_PADDING_RATIO = 0.09f
+        private const val GRID_GAP_RATIO = 0.02f
+        private const val GRID_3X3_CELL_RATIO = 0.26f
+        private const val GRID_3X3_GAP_RATIO = 0.01f
+        private const val STACK_ICON_RATIO = 0.56f
+        private const val FAN_ICON_RATIO = 0.54f
+        private const val LINE_WIDTH_RATIO = 0.85f
         private const val SHADOW_COLOR = 0x4D000000
         private const val BASE_SIZE = 48f
         private const val SHADOW_BLUR = 2f
         private const val SHADOW_DROP = 1f
-        private val CLEAR = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        private val clearMode by lazy { PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
         // Stateless apart from its grain tile, which every plate can share.
         private val painter = GlassPainter()
     }

@@ -15,7 +15,7 @@ import java.io.File
 // leaves the phone unless the user picks where to send it.
 object CrashReport {
 
-    private const val SHARE_NAME = "supernova-crash-log.txt"
+    private const val SHARE_NAME = "super-launcher-crash-log.txt"
     private const val OFFERED_FILE = "supernova_crash.offered"
 
     // Asks once whether to send the report, when crashes came since the last
@@ -42,7 +42,7 @@ object CrashReport {
 
     fun share(activity: Activity) {
         runLogged("share crash log") {
-            val header = "Supernova ${SupernovaApp.versionLabel(activity)}\n" +
+            val header = "${activity.getString(R.string.app_name)} ${SupernovaApp.versionLabel(activity)}\n" +
                 "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
                 "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n"
             val uri = ShareStaging.stage(activity, SHARE_NAME, header + SupernovaApp.crashLog(activity).readText())
