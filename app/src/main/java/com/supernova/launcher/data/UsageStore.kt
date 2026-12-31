@@ -3,15 +3,24 @@ package com.supernova.launcher.data
 import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.supernova.launcher.Diagnostics
 import kotlinx.coroutines.flow.first
+
+// Usage is device-local. Losing it must never trigger a settings restore.
+internal val usageCorruptionHandler = ReplaceFileCorruptionHandler {
+    Diagnostics.caught("read usage store", it)
+    emptyPreferences()
+}
 
 // Usage data in a file of its own. Launch counts and recents are written on
 // every app launch, the dock page on every dock swipe, and a store write
@@ -22,6 +31,7 @@ import kotlinx.coroutines.flow.first
 // LauncherPrefs, never backed up, untouched by a reset.
 val Context.supernovaUsageStore by preferencesDataStore(
     name = "supernova_usage",
+    corruptionHandler = usageCorruptionHandler,
     produceMigrations = { context -> listOf(UsageMigration { context.supernovaStore }) }
 )
 

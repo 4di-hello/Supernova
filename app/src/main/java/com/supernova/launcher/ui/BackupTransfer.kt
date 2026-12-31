@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
+import com.supernova.launcher.data.imports.BackupFiles
 import com.supernova.launcher.data.imports.PickedBackup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -84,10 +85,7 @@ class BackupTransfer(
                             raw
                         }
                         withContext(Dispatchers.IO) {
-                            val stream = checkNotNull(app.contentResolver.openOutputStream(uri)) {
-                                "can't open the file"
-                            }
-                            stream.bufferedWriter().use { it.write(payload) }
+                            BackupFiles.write(app, uri, payload)
                         }
                     }
                 } finally {

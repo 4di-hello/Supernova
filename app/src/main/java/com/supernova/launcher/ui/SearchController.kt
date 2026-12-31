@@ -581,7 +581,8 @@ class SearchController(
         surface.adapter.tileLook = drawerTiles?.invoke()
         val key = listOf(
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor, prefs.customAccentColor,
-            prefs.labelSize, prefs.labelColor, prefs.labelFont, prefs.labelConfig, columns
+            prefs.labelSize, prefs.labelColor, prefs.labelFont, prefs.labelConfig, columns,
+            prefs.drawerBgOpacity, prefs.drawerBgColor
         )
         if (key == surface.appliedStyle) return
         surface.appliedStyle = key
@@ -808,7 +809,7 @@ class SearchController(
             prefs.searchBarConfig, prefs.themedIcons,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor, prefs.customAccentColor,
             prefs.labelSize, prefs.labelColor, prefs.labelFont, prefs.searchWindowMode,
-            prefs.searchWindowHint
+            prefs.searchWindowHint, prefs.drawerBgOpacity, prefs.drawerBgColor
         )
         if (key == appliedStyle) return
         appliedStyle = key

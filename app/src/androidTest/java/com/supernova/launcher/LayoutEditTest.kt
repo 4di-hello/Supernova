@@ -3,6 +3,7 @@ package com.supernova.launcher
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Point
+import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.datastore.preferences.core.Preferences
@@ -19,7 +20,11 @@ import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.FolderCopy
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
+import com.supernova.launcher.ui.DesktopSearchBarConfig
+import com.supernova.launcher.ui.DockBar
 import com.supernova.launcher.ui.DrawerStyle
+import com.supernova.launcher.ui.HomeOrientation
+import com.supernova.launcher.ui.SearchBarConfig
 import com.supernova.launcher.ui.ExternalActions
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -124,6 +129,59 @@ class LayoutEditTest {
         autoBackups.deleteRecursively()
         if (autoBackupsKept.exists()) autoBackupsKept.copyRecursively(autoBackups, overwrite = true)
         autoBackupsKept.deleteRecursively()
+    }
+
+    @Test
+    fun landscapePhoneMovesDockAndSearchToTheSideAndBack() {
+        assumeFalse(com.supernova.launcher.data.DeviceProfile.isWide(context))
+        runBlocking {
+            graph.preferences.set(Pref.dockEnabled, true)
+            graph.preferences.set(Pref.dockOverlay, false)
+            graph.preferences.set(Pref.dockCount, 5)
+            graph.preferences.set(Pref.searchBarWidgetId, -1)
+            graph.preferences.set(Pref.searchBarConfig, SearchBarConfig(DesktopSearchBarConfig.FRESH).encode())
+        }
+        fun rotate(orientation: HomeOrientation) {
+            runBlocking { graph.preferences.set(Pref.homeOrientation, orientation.name) }
+            val landscape = orientation == HomeOrientation.LANDSCAPE
+            val until = android.os.SystemClock.uptimeMillis() + WAIT_MS
+            while ((device.displayWidth > device.displayHeight) != landscape &&
+                android.os.SystemClock.uptimeMillis() < until) Thread.sleep(50)
+            device.waitForIdle()
+        }
+        rotate(HomeOrientation.LANDSCAPE)
+        onLauncher { activity ->
+            val dock = activity.findViewById<DockBar>(R.id.dockBar)
+            val search = activity.findViewById<View>(R.id.desktopSearchBar)
+            val pager = activity.findViewById<View>(R.id.workspacePager)
+            assertTrue(dock.vertical && dock.height > dock.width)
+            assertTrue(search.isShown && search.height > search.width)
+            assertTrue(pager.height > pager.rootView.height * 0.65f)
+            val last = dock.slots.getChildAt(4)
+            assertEquals(0, (last.getTag(R.id.tag_dock_rank) as Int) % 5)
+            assertTrue(last.top > dock.slots.getChildAt(0).bottom)
+            val widget = dock.axis(5).widget(slot = 0, span = 2, inset = 0)
+            assertEquals(3f, widget.cellY, 0f)
+            assertEquals(2f, widget.spanY, 0f)
+            assertEquals(1, widget.cols)
+            if (dock.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                assertTrue(search.right <= dock.left && dock.right <= pager.left)
+            } else {
+                assertTrue(pager.right <= dock.left && dock.right <= search.left)
+            }
+        }
+        rotate(HomeOrientation.PORTRAIT)
+        onLauncher { activity ->
+            val dock = activity.findViewById<DockBar>(R.id.dockBar)
+            val search = activity.findViewById<View>(R.id.desktopSearchBar)
+            assertFalse(dock.vertical)
+            val widget = dock.axis(5).widget(slot = 0, span = 2, inset = 0)
+            assertEquals(2f, widget.spanX, 0f)
+            assertEquals(1, widget.rows)
+            assertTrue(dock.width > dock.height && dock.height > 0)
+            assertTrue(search.width > search.height && search.top >= dock.bottom)
+            assertEquals(0, (dock.slots.getChildAt(0).getTag(R.id.tag_dock_rank) as Int) % 5)
+        }
     }
 
     @Test
@@ -303,6 +361,7 @@ class LayoutEditTest {
             graph.preferences.set(Pref.drawerAutoKeyboard, false)
             graph.preferences.set(Pref.drawerRememberPosition, false)
             graph.preferences.set(Pref.drawerPullToSearch, true)
+            graph.preferences.set(Pref.drawerBgOpacity, 0f)
         }
         device.waitForIdle()
         context.startActivity(ExternalActions.intentFor(context, GestureBinding(GestureAction.OPEN_DRAWER)))
@@ -314,11 +373,36 @@ class LayoutEditTest {
         device.swipe(x, area.centerY() - distance, x, area.centerY() + distance, 24)
         assertTrue("Search did not open", shows("searchInput"))
         device.waitForIdle()
+        onLauncher { activity ->
+            assertEquals(0f, activity.findViewById<View>(R.id.drawerSheet).alpha, 0f)
+        }
         device.pressBack()
         device.waitForIdle()
         if (device.hasObject(By.res(appId, "searchInput"))) device.pressBack()
         assertTrue("The pull dismissed the drawer", shows(id))
         device.pressBack()
+    }
+
+    @Test
+    fun reopeningSearchUsesTheNewDrawerOpacity() {
+        runBlocking {
+            graph.preferences.set(Pref.searchWindowMode, com.supernova.launcher.data.SearchWindowMode.IMMERSIVE)
+        }
+        for (opacity in listOf(0f, 1f)) {
+            runBlocking { graph.preferences.set(Pref.drawerBgOpacity, opacity) }
+            device.waitForIdle()
+            context.startActivity(ExternalActions.intentFor(context, GestureBinding(GestureAction.OPEN_SEARCH)))
+            assertTrue(shows("searchInput"))
+            device.waitForIdle()
+            onLauncher { activity ->
+                val panel = activity.findViewById<View>(R.id.searchOverlay)
+                assertEquals((255 * opacity).toInt(), panel.background.alpha)
+            }
+            device.pressBack()
+            device.waitForIdle()
+            if (device.hasObject(By.res(appId, "searchInput"))) device.pressBack()
+            device.waitForIdle()
+        }
     }
 
     @Test
@@ -352,6 +436,96 @@ class LayoutEditTest {
             assertEquals(1f, page.alpha, 0.01f)
             assertEquals(1f, page.scaleX, 0.01f)
         }
+    }
+
+    @Test
+    fun twoQuickHomeFlicksAdvanceTwiceWithAnimationsOff() {
+        runBlocking {
+            graph.preferences.set(Pref.removeEmptyPages, false)
+            graph.preferences.set(Pref.infiniteScroll, false)
+            graph.preferences.set(Pref.disableAnimations, true)
+            repeat((3 - modelBefore.pageCount).coerceAtLeast(0)) { graph.repository.addPage() }
+        }
+        device.waitForIdle()
+        onLauncher { it.findViewById<ViewPager2>(R.id.workspacePager).setCurrentItem(0, false) }
+        device.waitForIdle()
+        fun pair(from: Int, to: Int, first: Int, second: Int) {
+            onLauncher { activity ->
+                val pager = activity.findViewById<ViewPager2>(R.id.workspacePager)
+                assertEquals(from, pager.currentItem)
+                val rtl = pager.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                val y = pager.top + pager.height * 0.48f
+                val start = android.os.SystemClock.uptimeMillis() - 240
+                // Both releases in one frame: the second press can arrive
+                // before ViewPager2 has published the first destination.
+                listOf(first, second).forEachIndexed { index, direction ->
+                    val sign = if (rtl) direction else -direction
+                    val down = start + index * 120
+                    fun touch(action: Int, time: Long, fraction: Float) {
+                        val x = pager.left + pager.width * (0.5f + sign * fraction)
+                        val event = MotionEvent.obtain(down, down + time, action, x, y, 0)
+                        activity.dispatchTouchEvent(event)
+                        event.recycle()
+                    }
+                    touch(MotionEvent.ACTION_DOWN, 0, -0.23f)
+                    touch(MotionEvent.ACTION_MOVE, 22, -0.13f)
+                    touch(MotionEvent.ACTION_MOVE, 50, 0f)
+                    touch(MotionEvent.ACTION_MOVE, 76, 0.12f)
+                    touch(MotionEvent.ACTION_UP, 100, 0.23f)
+                }
+            }
+            device.waitForIdle()
+            onLauncher { activity ->
+                val pager = activity.findViewById<ViewPager2>(R.id.workspacePager)
+                assertEquals(to, pager.currentItem)
+                assertEquals(ViewPager2.SCROLL_STATE_IDLE, pager.scrollState)
+            }
+        }
+        pair(0, 2, 1, 1)
+        pair(2, 0, -1, -1)
+        pair(0, 0, 1, -1)
+        pair(0, 0, -1, -1)
+    }
+
+    @Test
+    fun downwardFlickWithASmallReversalClosesTheDrawer() = flickDrawer(sidewaysStart = false)
+
+    @Test
+    fun downwardFlickWithASidewaysStartClosesTheDrawer() = flickDrawer(sidewaysStart = true)
+
+    private fun flickDrawer(sidewaysStart: Boolean) {
+        runBlocking {
+            graph.preferences.set(Pref.drawerStyle, DrawerStyle.VERTICAL_GRID)
+            graph.preferences.set(Pref.drawerTransition, com.supernova.launcher.ui.DrawerTransition.ZOOM)
+            graph.preferences.set(Pref.drawerAutoKeyboard, false)
+            graph.preferences.set(Pref.drawerRememberPosition, false)
+            graph.preferences.set(Pref.drawerPullToSearch, false)
+            graph.preferences.set(Pref.drawerTabBar, com.supernova.launcher.ui.DrawerTabBar.TOP)
+            graph.preferences.set(Pref.drawerGroups, setOf(DrawerGroup("Other", emptySet()).encode()))
+        }
+        device.waitForIdle()
+        context.startActivity(ExternalActions.intentFor(context, GestureBinding(GestureAction.OPEN_DRAWER)))
+        assertTrue(shows("drawerRecycler"))
+        device.waitForIdle()
+        onLauncher { activity ->
+            val area = android.graphics.Rect()
+            assertTrue(activity.findViewById<View>(R.id.drawerRecycler).getGlobalVisibleRect(area))
+            val start = android.os.SystemClock.uptimeMillis() - 100
+            fun touch(action: Int, ms: Long, offset: Float) {
+                val x = if (sidewaysStart && ms > 0) area.centerX() - area.width() * 0.12f else area.centerX().toFloat()
+                val event = MotionEvent.obtain(start, start + ms, action, x, area.centerY() + area.height() * offset, 0)
+                activity.dispatchTouchEvent(event)
+                event.recycle()
+            }
+            touch(MotionEvent.ACTION_DOWN, 0, 0f)
+            touch(MotionEvent.ACTION_MOVE, 20, if (sidewaysStart) 0.01f else 0.05f)
+            touch(MotionEvent.ACTION_MOVE, 50, 0.15f)
+            touch(MotionEvent.ACTION_MOVE, 70, 0.23f)
+            touch(MotionEvent.ACTION_MOVE, 90, 0.22f)
+            touch(MotionEvent.ACTION_UP, 100, 0.22f)
+        }
+        device.waitForIdle()
+        assertFalse(device.hasObject(By.res(appId, "drawerSheet")))
     }
 
     @Test
@@ -582,7 +756,9 @@ class LayoutEditTest {
         assertNull(preview.undo)
         assertNotNull(applied.undo)
         assertEquals(preview, applied.copy(undo = null))
-        assertEquals(listOf(kept.id), graph.repository.modelFlow.first().items.map { it.id })
+        val restored = graph.repository.modelFlow.first().items.single()
+        assertEquals(kept.id, restored.id)
+        assertEquals(kept.intentUri, restored.intentUri)
     }
 
     @Test

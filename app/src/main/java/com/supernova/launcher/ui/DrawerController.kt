@@ -352,6 +352,14 @@ class DrawerController(
                         behavior.isDraggable = !hold || behavior.state == BottomSheetBehavior.STATE_DRAGGING
                     }
 
+                    override fun closeOnFling(rv: RecyclerView): (() -> Unit)? {
+                        val atTop = rv === binding.drawerRecycler && !rv.canScrollVertically(-1)
+                        val settled = isExpanded && !isClosing && !isPulling && progressAnimator == null
+                        val search = pullToSearch || searchOver || searchingExternally
+                        if (!atTop || !settled || search) return null
+                        return { behavior.state = BottomSheetBehavior.STATE_HIDDEN }
+                    }
+
                     override fun putSheetBack() {
                         if (behavior.state != BottomSheetBehavior.STATE_DRAGGING) return
                         // The list's scroll ends first: its end settles the
@@ -662,6 +670,17 @@ class DrawerController(
         if (covered == searchOver) return
         searchOver = covered
         searchLeaving = !covered
+        // Keep the tab and scroll position for Back, but don't draw a second
+        // grid through translucent search results or let it take reader focus.
+        val sheet = binding.drawerSheet
+        if (isVisible && !isClosing) {
+            sheet.alpha = if (covered) 0f else 1f
+        }
+        sheet.importantForAccessibility = if (covered) {
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        } else {
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
     }
 
     private fun attachPullToSearch() {
@@ -1720,7 +1739,7 @@ class DrawerController(
     private var morphSource: View? = null
 
     private fun dockSearchBar(): View? {
-        if (transition != DrawerTransition.SLIDE_UP || !searchFieldVisible) return null
+        if (transition != DrawerTransition.SLIDE_UP || !searchFieldVisible || binding.dockBar.vertical) return null
         val dock = binding.dockBar
         val bar = if (binding.desktopSearchBar.visibility == View.VISIBLE) {
             binding.desktopSearchBar
